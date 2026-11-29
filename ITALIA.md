@@ -12,6 +12,7 @@ Fork locale di [blotato/contentskills](https://github.com/blotato/contentskills)
 | `pipeline/cut.py` | Il taglio automatico riconosce anche gli intercalari italiani (ehm, eh, mmm, boh). |
 | `scripts/impila.sh` | **Nuovo.** Unisce registrazione schermo (sopra) + video avatar (sotto) in un 1080x1920. |
 | `pipeline/voice_gemini.py` + `voice.mjs` | **Nuovo.** Voce Gemini TTS (`"provider": "gemini"`), con timing delle parole ricavato da Whisper in locale. |
+| `media-manifest.json` + `pipeline/setup.mjs` | **Nuovo.** Video, suoni e immagini dei temi (circa 500 MB) non stanno nel repo: `npm run setup` li scarica dall'originale Blotato e li verifica con SHA-256. |
 | `AGENTS.md` | In testa: regole per lavorare in italiano, formato del canale, voci, niente UI finte di default. |
 
 ## Flusso di lavoro (costo: 0 € oltre a quello che già paghi)
