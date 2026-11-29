@@ -32,6 +32,8 @@
     "pace": "node pipeline/py.mjs pipeline/pace.py",
     "watch": "node pipeline/watch.mjs",
     "patch": "node pipeline/patch.mjs",
-    "undo": "node pipeline/undo.mjs"
+    "undo": "node pipeline/undo.mjs",
+    "copertina": "node scripts/copertina.mjs",
+    "impila": "bash scripts/impila.sh"
   }
 }
