@@ -13,6 +13,7 @@ Fork locale di [blotato/contentskills](https://github.com/blotato/contentskills)
 | `scripts/impila.sh` | **Nuovo.** Unisce registrazione schermo (sopra) + video avatar (sotto) in un 1080x1920. |
 | `pipeline/voice_gemini.py` + `voice.mjs` | **Nuovo.** Voce Gemini TTS (`"provider": "gemini"`), con timing delle parole ricavato da Whisper in locale. |
 | `media-manifest.json` + `pipeline/setup.mjs` | **Nuovo.** Video, suoni e immagini dei temi (circa 500 MB) non stanno nel repo: `npm run setup` li scarica dall'originale Blotato e li verifica con SHA-256. |
+| `scripts/copertina.mjs` | **Nuovo.** Copertina al frame 0 (scie di luce, icona del tool, "GRATIS · NOME TOOL", sottotitolo, "Commenta PAROLA →"). PNG da caricare come copertina, e/o incollata sui primi 0,4 s del video. |
 | `AGENTS.md` | In testa: regole per lavorare in italiano, formato del canale, voci, niente UI finte di default. |
 
 ## Flusso di lavoro (costo: 0 € oltre a quello che già paghi)
@@ -56,3 +57,12 @@ Funziona anche su una VPS Linux senza schermo: servono Node 22+, FFmpeg, `uv`, c
 Il pannello web ascolta solo su `127.0.0.1`, quindi aprilo dal tuo PC con un tunnel SSH:
 `ssh -L 4600:127.0.0.1:4600 utente@tua-vps`, poi apri `http://localhost:4600/dashboard/`.
 Consiglio: fai prima la prova sul PC e poi sposta tutto sulla VPS, se ti serve automatizzare.
+
+## Copertina al frame 0
+```bash
+npm run copertina -- --tool "NotebookLM" --sottotitolo "Riassume 50 PDF in un minuto" --parola GUIDA \
+  --icona logo-notebooklm.png --out copertina.png --video projects/x/out/final.mp4 --secondi 0.4
+```
+- `--icona`: logo o screenshot del tool (PNG/JPG/SVG); senza, mette l'iniziale. `--colore "#2b8cff"` cambia l'accento.
+- La parola di `--parola` deve essere la stessa dell'automazione Zernio, diversa per ogni reel.
+- `--secondi 0.4` copre solo i primi 0,4 s del video (l'audio resta): è il frame che YouTube/Instagram mostrano.
