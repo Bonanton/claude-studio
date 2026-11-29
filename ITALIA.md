@@ -1,0 +1,57 @@
+# Adattamento Italia — come usare questo repo per il canale
+
+Fork locale di [blotato/contentskills](https://github.com/blotato/contentskills) (licenza AGPL-3.0) adattato a:
+**Shorts/Reel in italiano, formato ibrido: demo nella metà superiore, avatar AI nella metà inferiore.**
+
+## Cosa è stato cambiato rispetto all'originale
+
+| File | Modifica |
+| --- | --- |
+| `pipeline/transcribe.py` | Whisper multilingue `small` + lingua `it` di default (l'originale usava `small.en`, solo inglese). Cambiabile con `CONTENTSKILLS_LANG=en`. |
+| `pipeline/setup.mjs` | Prepara il modello `small` multilingue invece di `small.en`. |
+| `pipeline/cut.py` | Il taglio automatico riconosce anche gli intercalari italiani (ehm, eh, mmm, boh). |
+| `scripts/impila.sh` | **Nuovo.** Unisce registrazione schermo (sopra) + video avatar (sotto) in un 1080x1920. |
+| `pipeline/voice_gemini.py` + `voice.mjs` | **Nuovo.** Voce Gemini TTS (`"provider": "gemini"`), con timing delle parole ricavato da Whisper in locale. |
+| `AGENTS.md` | In testa: regole per lavorare in italiano, formato del canale, voci, niente UI finte di default. |
+
+## Flusso di lavoro (costo: 0 € oltre a quello che già paghi)
+
+1. **Voce**: genera l'audio con ElevenLabs (il tuo clone) partendo dallo script.
+2. **Avatar**: genera il video dell'avatar con quell'audio (HeyGen / altro tool che già usi).
+3. **Demo**: registra lo schermo con OBS (gratis) mentre mostri il tool.
+4. **Impila**:
+   ```bash
+   scripts/impila.sh demo.mp4 avatar.mp4 grezzo.mp4 adatta 0.3
+   ```
+5. **Monta con Claude Code** aperto in questa cartella:
+   > "Monta il video grezzo.mp4 come progetto `tool-xyz`: sottotitoli in italiano sulla linea di mezzo, zoom sulle parole chiave, tema modern, CTA finale 'Commenta GUIDA'."
+
+   Sotto il cofano: `npm run cut` → `npm run footage` → storyboard → tu approvi → `npm run make` → `projects/tool-xyz/out/cut.mp4`.
+
+### Alternativa "faceless" (senza avatar)
+Script → voce → grafiche animate generate dal repo. Le voci gratuite Kokoro sono **solo inglesi**, quindi:
+
+| Voce | Quando | Chiave in `.env.local` |
+| --- | --- | --- |
+| Gemini TTS (`gemini-3.8-flash-tts`, o `-flash-lite-tts` più economico) | bozze e prove, costa pochi centesimi | `GEMINI_API_KEY=...` |
+| ElevenLabs Starter (tua voce clonata, `eleven_multilingual_v2`) | take finale | `ELEVENLABS_API_KEY=...` |
+
+Lo Starter ha circa 30.000 caratteri al mese: uno Short da 60 secondi ne usa circa 900, quindi sono circa 30 Short.
+Il programma paga solo le frasi nuove o modificate.
+
+## Cose da sapere (onestamente)
+
+- **Serve un computer** con Node 22+, FFmpeg e `uv`, e ~2 GB liberi. Il rendering avviene in locale: su un portatile
+  normale qualche minuto per uno Short. Non serve una GPU.
+- **Gli strumenti "paid" sono opzionali**: `skills/generate` (kie.ai, clip AI a pagamento) e la pubblicazione via
+  Blotato (abbonamento). Per il budget da 100 €/mese **non servono**: si pubblica a mano o con Buffer/Meta Business Suite gratis.
+- **Le UI "finte"** (Claude, Instagram) sono pensate per i contenuti di Blotato: usale con parsimonia, il pubblico
+  italiano preferisce vedere lo schermo vero.
+- **Licenza AGPL**: i video che produci sono tuoi. Se pubblichi il codice modificato o lo offri come servizio online,
+  devi rendere pubblico anche il codice.
+
+## Sulla VPS (opzionale)
+Funziona anche su una VPS Linux senza schermo: servono Node 22+, FFmpeg, `uv`, circa 4 GB di RAM e 5 GB di disco.
+Il pannello web ascolta solo su `127.0.0.1`, quindi aprilo dal tuo PC con un tunnel SSH:
+`ssh -L 4600:127.0.0.1:4600 utente@tua-vps`, poi apri `http://localhost:4600/dashboard/`.
+Consiglio: fai prima la prova sul PC e poi sposta tutto sulla VPS, se ti serve automatizzare.
