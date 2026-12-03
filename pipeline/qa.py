@@ -127,9 +127,9 @@ def check_mix(folder, video, issues):
     (out/sound-report.json, written by pipeline/sounds.py) does not show are a FAIL, not a silent miss."""
     sb_path, rp = os.path.join(os.path.dirname(folder), 'storyboard.json'), os.path.join(folder, 'sound-report.json')
     if os.path.basename(video) != 'cut.mp4' or not os.path.isfile(sb_path): return
-    sb = json.load(open(sb_path)); want_music, want_sounds = bool(sb.get('music')), len(sb.get('sounds') or [])
+    sb = json.load(open(sb_path, encoding='utf-8')); want_music, want_sounds = bool(sb.get('music')), len(sb.get('sounds') or [])
     if not (want_music or want_sounds): return
-    r = json.load(open(rp)) if os.path.isfile(rp) else None
+    r = json.load(open(rp, encoding='utf-8')) if os.path.isfile(rp) else None
     if r is None: issues.append(dict(check='mix', level=FAIL, msg='the storyboard has music or sound effects but there is no mix report', fix='npm run make <name> --no-cache')); return
     if want_music and (r.get('levelsVsVoice') or {}).get('musicUnderWords') is None:
         issues.append(dict(check='mix', level=FAIL, msg=f"storyboard music '{sb['music'].get('name')}' is not in the mix", fix='the music never reached pipeline/sounds.py: check the plan combine.mjs writes, then npm run make <name> --no-cache'))
@@ -220,10 +220,14 @@ NUMBER_WORDS = {w: str(i) for i, w in enumerate('zero one two three four five si
 NUMBER_WORDS.update(thirty='30', forty='40', fifty='50', sixty='60', seventy='70', eighty='80', ninety='90', hundred='100', thousand='1000')
 
 
+# Italian (this fork's language): number words, accented letters kept, elisions ("dell'AI", "cos'") split at the apostrophe
+NUMBER_WORDS.update({w: str(i) for i, w in enumerate('zero uno due tre quattro cinque sei sette otto nove dieci undici dodici tredici quattordici quindici sedici diciassette diciotto diciannove venti'.split())})
+NUMBER_WORDS.update(trenta='30', quaranta='40', cinquanta='50', sessanta='60', settanta='70', ottanta='80', novanta='90', cento='100', mille='1000')
 def norm(w):
-    w = re.sub(r"[^a-z0-9']", '', w.lower()).strip("'")
+    w = re.sub(r"[^\w']", '', w.lower().replace('’', "'")).replace('_', '').strip("'")
     return NUMBER_WORDS.get(w, w)
-def tokens(text): return [x for x in (norm(w) for w in text.split()) if x]
+def parts(w): return [x for x in (norm(y) for y in re.split(r"['’]", w)) if x]
+def tokens(text): return [x for w in text.split() for x in parts(w)]
 def similar(a, b): return a == b or (min(len(a), len(b)) >= 4 and difflib.SequenceMatcher(None, a, b).ratio() >= .8)
 
 
@@ -260,19 +264,19 @@ def check_sync(lay, issues, info):
 def transcribe(video, folder):
     """What is actually heard in the finished video (local faster-whisper, cached in out/heard.json). None if the transcriber is not installed."""
     cache, stamp_file = os.path.join(folder, 'heard.json'), os.path.join(folder, 'heard-audio.txt')
-    if os.path.isfile(cache) and os.path.getmtime(cache) >= os.path.getmtime(video): return json.load(open(cache))['words']
+    if os.path.isfile(cache) and os.path.getmtime(cache) >= os.path.getmtime(video): return json.load(open(cache, encoding='utf-8'))['words']
     # a re-make that changed only the picture keeps the very same sound: what was heard last time still holds
     # (a fingerprint of the decoded audio, a second or two, against a minute or more of listening again)
     r = run('ffmpeg', '-v', 'error', '-i', video, '-map', '0:a:0', '-f', 'md5', '-')
     audio = r.stdout.strip() if r.returncode == 0 else None
-    if audio and os.path.isfile(cache) and os.path.isfile(stamp_file) and open(stamp_file).read().strip() == audio:
-        os.utime(cache); return json.load(open(cache))['words']
+    if audio and os.path.isfile(cache) and os.path.isfile(stamp_file) and open(stamp_file, encoding='utf-8').read().strip() == audio:
+        os.utime(cache); return json.load(open(cache, encoding='utf-8'))['words']
     py = os.path.join(ROOT, '.tools/venv-transcribe', 'Scripts/python.exe' if os.name == 'nt' else 'bin/python')
     if not os.path.isfile(py): return None
     r = subprocess.run([py, os.path.join(ROOT, 'pipeline/transcribe.py'), video, cache, os.path.join(ROOT, '.tools/transcribe-models'), '--clean'], capture_output=True, text=True)
     if r.returncode != 0 or not os.path.isfile(cache): return None
-    if audio: open(stamp_file, 'w').write(audio + '\n')
-    return json.load(open(cache))['words']
+    if audio: open(stamp_file, 'w', encoding='utf-8').write(audio + '\n')
+    return json.load(open(cache, encoding='utf-8'))['words']
 
 
 def check_heard(video, folder, lay, issues, info):
@@ -289,8 +293,8 @@ def check_heard(video, folder, lay, issues, info):
         # stretch is not counted, even mid-phrase (often you don't want captions on screen).
         if any(f.get('hidden') for f in fs): return None
         return {x for f in fs if f.get('caption') for x in tokens(f['caption']['text'])}
-    said = [(norm(w['text']), (w['start'] + w['end']) / 2) for w in heard if norm(w['text']) and norm(w['text']) not in FILLERS]
-    cap = [(norm(w), (a + b) / 2) for w, a, b in lay['words'] if norm(w) and norm(w) not in FILLERS]
+    said = [(x, (w['start'] + w['end']) / 2) for w in heard for x in parts(w['text']) if x not in FILLERS]
+    cap = [(x, (a + b) / 2) for w, a, b in lay['words'] for x in parts(w) if x not in FILLERS]
     unshown = [(w, t) for w, t in said if (s := shown(t)) is not None and not any(similar(w, x) for x in s)]
     unheard = [(w, t) for w, t in cap if (s := shown(t)) is not None and not any(similar(w, h) for h, ht in said if abs(ht - t) <= .6)]
     rate = max(len(unshown) / max(1, len(said)), len(unheard) / max(1, len(cap)))
@@ -430,14 +434,14 @@ def main():
     if args.preview:            # before the make: placement, captions against the words, text size, contrast where the caption has its own box or outline
         lp = os.path.join(folder, 'layout-preview.json')
         if not os.path.isfile(lp): sys.exit(f'No preview yet. Run: npm run qa {args.target} --preview')
-        lay = json.load(open(lp)); info = {'preview': True, 'duration': round(lay['frames'][-1]['t'], 2) if lay['frames'] else 0}
+        lay = json.load(open(lp, encoding='utf-8')); info = {'preview': True, 'duration': round(lay['frames'][-1]['t'], 2) if lay['frames'] else 0}
         check_layout(lay, issues, info); check_sync(lay, issues, info); check_readability(lay, issues)
         report(issues, info, os.path.join(folder, 'qa-preview.json'), args.json, f"preview of {args.target}, {info['duration']} s (audio, picture and words heard are checked on the finished video)")
         return
     video = args.target if args.target.endswith('.mp4') else os.path.join(folder, 'cut.mp4')
     if not os.path.isfile(video): sys.exit(f'No video at {video}. Make it first: npm run make {args.target}')
     lp = os.path.join(folder, 'layout.json')
-    lay = json.load(open(lp)) if os.path.isfile(lp) and os.path.getmtime(lp) >= os.path.getmtime(video) - 600 else None
+    lay = json.load(open(lp, encoding='utf-8')) if os.path.isfile(lp) and os.path.getmtime(lp) >= os.path.getmtime(video) - 600 else None
     p = probe(video); info = {'video': os.path.abspath(video), 'size': f"{p['w']}x{p['h']}", 'fps': round(p['fps'], 2), 'duration': round(p['dur'], 2)}
     check_format(p, issues); check_audio(video, p, issues, info); check_mix(folder, video, issues); check_picture(video, p, issues)
     if lay:
@@ -451,7 +455,7 @@ def main():
 def report(issues, info, path, as_json, headline, sheet_path=None):
     status = FAIL if any(i['level'] == FAIL for i in issues) else 'PASS'
     rep = dict(status=status, **info, issues=issues, **({'sheet': sheet_path} if sheet_path else {}))
-    json.dump(rep, open(path, 'w'), indent=1)
+    json.dump(rep, open(path, 'w', encoding='utf-8'), indent=1)
     if as_json: print(json.dumps(rep, indent=1))
     else:
         print(f'{status}: {headline}')
