@@ -28,5 +28,10 @@
   },
   "style": {
     "cookiesBrowser": ""
+  },
+  "radar": {
+    "_about": "Content Radar monthly spending limits: vidIQ credits and Apify dollars (free tier included usage). A run that would go over is refused.",
+    "vidiqMonthlyCredits": 150,
+    "apifyMonthlyUsd": 5
   }
 }

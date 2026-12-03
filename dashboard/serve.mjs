@@ -42,6 +42,7 @@ import {approvalStatus, approve} from '../pipeline/approve.mjs';
 import {readSettingsSafe} from '../pipeline/settings.mjs';
 import {themeFile} from '../pipeline/tools.mjs';
 import {renderBusy} from '../pipeline/lock.mjs';
+import {factoryApi} from './factory-api.mjs';
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const allowed = ['dashboard', 'gallery', 'library', 'pipeline', 'projects', 'style'];
@@ -328,6 +329,7 @@ function finish(project, file = 'cut.mp4') {
 
 function api(req, res, path) {
   if (path === '/api/whoami') return sendJson(res, 200, {app: 'contentskills', root});      // lets `npm run link` tell this server from another on the same port
+  if (path.startsWith('/api/factory/')) return factoryApi(req, res, path, {sendJson, body, foreign});      // Content Factory (dashboard/factory-api.mjs)
   const fin = /^\/api\/projects\/([a-z0-9-]+)\/final$/.exec(path);
   if (fin) {
     const [, project] = fin;
