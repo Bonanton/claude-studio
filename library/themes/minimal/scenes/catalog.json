@@ -229,6 +229,13 @@
    "group": "Heroes",
    "piece": "scenes/real-wall",
    "description": "A wall of the user's real clips playing raw (desaturated, RAW tag); a Claude-orange wiper sweeps across and reveals each clip's finished edit behind the line, ticking each when done. Clips come as sprite strips (raw + edited)."
+  },
+  {
+   "id": "cover",
+   "name": "Cover",
+   "group": "Call to action",
+   "piece": "scenes/cover",
+   "description": "Still Reel cover for the feed and the 3:4 profile grid: a kicker pill, a giant two-to-three line promise with one highlighted word, a keyword chip and the presenter cut-out, all inside the grid crop."
   }
  ]
 }

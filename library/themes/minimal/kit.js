@@ -80,6 +80,25 @@ export const MODES = {
     green: '#3dffa8', red: '#ff3d9a', blue: '#4de3ff',
     hue: {blue: '#4d7dff', blueHi: '#4de3ff', red: '#ff3d9a', orange: '#ff9a3d', green: '#3dffa8', violet: '#b06bff', pink: '#ff4fd8'},
   },
+  // Nora: the Nora Zero Sbatti brand. A deep navy field with a faint grid, slightly lighter navy cards, white type and a
+  // warm yellow accent (buttons, chips, stamps). Archivo throughout (see the .mn-nora CSS below).
+  nora: {
+    bg: '#0c1440', field: 'linear-gradient(rgba(255,255,255,.035) 1.5px, transparent 1.5px) 0 0/90px 90px, linear-gradient(90deg, rgba(255,255,255,.035) 1.5px, transparent 1.5px) 0 0/90px 90px, radial-gradient(90% 60% at 50% 42%, #16205a 0%, #0f1849 50%, #0a1136 100%)',
+    card: '#17225e', raised: '#1f2b6e', line: 'rgba(255,255,255,.12)', ink: '#ffffff', text: '#dfe3f5', dim: '#a9b1d9', faint: 'rgba(255,255,255,.3)',
+    skeleton: 'rgba(255,255,255,.12)', shadow: '0 40px 100px rgba(0,0,0,.5), 0 8px 24px rgba(0,0,0,.3)', button: '#f5d33a', buttonInk: '#0c1440',
+    green: '#4ade80', red: '#ff6b6b', blue: '#f5d33a',
+    hue: {blue: '#5b7bff', blueHi: '#f5d33a', red: '#ff6b6b', orange: '#f5d33a', green: '#4ade80', violet: '#8b7bff', pink: '#ff6b9a'},
+    fieldInk: '#ffffff', fieldDim: '#a9b1d9',
+  },
+  // Nora light: the same brand on a pale blue-grey field (the navy turned inside out): white cards, navy ink, navy
+  // buttons with yellow type, the same grid. Alternates with nora without changing family.
+  'nora-light': {
+    bg: '#e9edf7', field: 'linear-gradient(rgba(12,20,64,.045) 1.5px, transparent 1.5px) 0 0/90px 90px, linear-gradient(90deg, rgba(12,20,64,.045) 1.5px, transparent 1.5px) 0 0/90px 90px, radial-gradient(90% 60% at 50% 42%, #f6f8fd 0%, #e9edf7 55%, #dbe1f1 100%)',
+    card: '#ffffff', raised: '#f0f3fa', line: 'rgba(12,20,64,.10)', ink: '#0c1440', text: '#26306a', dim: '#5a6496', faint: '#c9d0e6',
+    skeleton: 'rgba(12,20,64,.08)', shadow: '0 30px 70px rgba(12,20,64,.16), 0 6px 18px rgba(12,20,64,.08)', button: '#0c1440', buttonInk: '#f5d33a',
+    green: '#16a34a', red: '#d93036', blue: '#2a3a9a',
+    hue: {blue: '#2a3a9a', blueHi: '#3b4fc4', red: '#d93036', orange: '#e0b400', green: '#16a34a', violet: '#6b4fc4', pink: '#d93036'},
+  },
 };
 export const F = {sans: 'Inter', serif: '"Instrument Serif Italic"', mono: '"JetBrains Mono"', tight: '"Inter Tight"'};
 
@@ -152,6 +171,10 @@ const CSS = `
 .mn-uv .mn-chip{box-shadow:0 0 22px color-mix(in srgb,currentColor 38%,transparent);text-shadow:0 0 12px color-mix(in srgb,currentColor 70%,transparent)}
 .mn-uv .mn-chip.plain{text-shadow:none;box-shadow:0 0 18px rgba(160,110,255,.3)}
 .mn-uv{text-shadow:0 0 18px rgba(190,150,255,.35)}
+@font-face{font-family:"Archivo";src:url("/library/themes/editorial/fonts/files/Archivo-Variable.ttf");font-weight:100 900;font-display:block}
+.mn-nora,.mn-nora *,.mn-nora-light,.mn-nora-light *{font-family:"Archivo",sans-serif!important}
+.mn-nora .mn-chip{background:#f5d33a!important;color:#0c1440!important;border-color:transparent!important}
+.mn-nora-light .mn-chip{background:#0c1440!important;color:#f5d33a!important;border-color:transparent!important}
 `;
 function injectCss() { if (!document.getElementById('mn-kit')) { const s = document.createElement('style'); s.id = 'mn-kit'; s.textContent = CSS; document.head.append(s); } }
 
@@ -159,7 +182,7 @@ function injectCss() { if (!document.getElementById('mn-kit')) { const s = docum
  * The canvas every piece draws on: the host gets the dark or light field, and a 1080x1920 root scaled to fit it.
  * Returns {root, M, mode}. `clear`: no field (to float over something else).
  */
-export function scene(el, {mode = 'dark', clear = false, width = W, height = H, ambient: ambientOn = true} = {}) {
+export function scene(el, {mode = 'dark', clear = false, width = W, height = H, ambient: ambientOn = true, avatar = null} = {}) {
   injectCss();
   mode = MODES[mode] ? mode : 'dark';
   // fieldInk / fieldDim: text drawn straight on the background (not on a card). Same as ink / dim unless the mode's
@@ -174,7 +197,15 @@ export function scene(el, {mode = 'dark', clear = false, width = W, height = H, 
   // Ambient motion (dark modes): a drifting dot grid, rising sparks and two slow light blobs behind everything, so no
   // frame is ever static. Driven by the playhead: the player
   // calls el.__ambient(t) next to the piece's own seek, so renders stay frame-exact. `ambient: false` turns it off.
-  if (!clear && ambientOn && ['charcoal', 'dark', 'uv'].includes(mode)) el.__ambient = ambient(root, M);
+  if (!clear && ambientOn && ['charcoal', 'dark', 'uv', 'nora'].includes(mode)) el.__ambient = ambient(root, M);
+  // avatar: {src, x, bottom, height, flip}: the presenter's picture (a cut-out PNG) standing at the bottom of the frame,
+  // above the graphics, breathing gently on the playhead (pure function of t through el.__ambient).
+  if (avatar?.src) {
+    const a = h(root, 'a', {left: avatar.x ?? 40, bottom: avatar.bottom ?? -10, height: avatar.height ?? 520, zIndex: 30, transformOrigin: '50% 100%', pointerEvents: 'none'},
+      `<img src="${url(avatar.src)}" style="display:block;height:100%;${avatar.flip ? 'transform:scaleX(-1);' : ''}filter:drop-shadow(0 18px 30px rgba(0,0,0,.35))">`);
+    const before = el.__ambient;
+    el.__ambient = t => { before?.(t); const k = Math.min(1, t / .25); set(a, {opacity: k, transform: `translateY(${((1 - ease(k)) * 60 + Math.sin(t * 2.2) * 4).toFixed(1)}px) scale(${(1 + .008 * Math.sin(t * 2.2)).toFixed(4)})`}); };
+  }
   const fit = () => { const k = Math.min((el.clientWidth || width) / width, (el.clientHeight || height) / height); root.style.transform = `translate(-50%,-50%) scale(${k})`; };
   fit();
   const ro = new ResizeObserver(fit); ro.observe(el);

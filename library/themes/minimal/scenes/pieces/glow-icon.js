@@ -7,7 +7,7 @@ import {scene, h, set, esc, pop, popStyle, breathe, span, ease, expo, content, g
 export const meta = {duration: 10};
 export const defaults = {
   mode: 'dark', icon: '✳', iconColor: '#ffffff', tile: ['#ff9a3d', '#f05a14'], glow: 'rgba(255,122,26,.75)', size: 380,
-  label: '$100/mo', labelSize: 96, sub: '', strikeAt: null, stamp: '', stampColor: 'red', stampAt: 1.2, popAt: 0,
+  label: '$100/mo', labelSize: 96, sub: '', strikeAt: null, stamp: '', stampColor: 'red', stampAt: 1.2, stampWidth: 640, popAt: 0,
 };
 
 export function mount(el, props = defaults) {
@@ -26,7 +26,7 @@ export function mount(el, props = defaults) {
   const strike = label ? h(label, 'a', {left: '-4%', top: '54%', height: Math.max(6, labelSize * .08), width: '0%', background: M.hue.red, borderRadius: 6, transform: 'rotate(-4deg)', transformOrigin: '0 50%', boxShadow: '0 0 18px rgba(229,72,77,.6)'}) : null;
   const sub = p.sub ? h(root, 'c', {left: cx, top: ly + labelSize * .5 + 60, font: '400 52px/1.1 "Instrument Serif Italic"', color: M.fieldDim, whiteSpace: 'nowrap'}, esc(p.sub)) : null;
   const tone = {red: M.hue.red, green: M.hue.green, blue: M.hue.blue}[p.stampColor] ?? p.stampColor;
-  const st = p.stamp ? stamp(root, p.stamp, tone, {size: fitSize(p.stamp, 640, 92, {weight: 900, track: .08}), rotate: -10}) : null;
+  const st = p.stamp ? stamp(root, p.stamp, tone, {size: fitSize(p.stamp, p.stampWidth, 92, {weight: 900, track: .08}), rotate: -10}) : null;
   if (st) set(st, {left: cx, top: cy + S * .12});
   return {
     seek(t) {
