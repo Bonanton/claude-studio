@@ -13,8 +13,16 @@ def water_shot(seed):
     body = np.sin(phase(320 * np.exp(-t / .02) + 140)) * np.exp(-t / .03)
     return 1.0 * snap + .8 * squirt + .7 * body
 
+def blop():
+    """A soft, round bubble blop: a sine that bends up then falls, no noise (noise reads as breath), gentle attack."""
+    t = T(.16)
+    f = 260 + 220 * np.exp(-((t - .018) / .022) ** 2) - 60 * (t / .16)
+    env = (1 - np.exp(-t / .006)) * np.exp(-t / .045)
+    return np.sin(phase(f)) * env + .25 * np.sin(phase(2 * f)) * env * np.exp(-t / .02)
+
 def build():
     s = {}
+    s['blop'] = blop()
     s['water_shot'] = water_shot(81)
     s['water_burst'] = place([(0, water_shot(82)), (.11, water_shot(84) * .85), (.21, water_shot(86) * .75)], .55)
     t = T(1.1)
@@ -25,13 +33,14 @@ def build():
     return s
 
 INFO = {
+    'blop': ('Blop', 'Moves', 'A soft round bubble blop with no breathy noise: a light scene change for voices where a whoosh sounds like a sigh.'),
     'water_shot': ('Water pistol shot', 'Hits', 'A toy water pistol firing once: plastic snap, wet squirt, small pop. Not a real gun.'),
     'water_burst': ('Water pistol burst', 'Hits', 'Three quick water-pistol shots in 0.2 s, for a cartoon shoot-out.'),
     'explosion': ('Cartoon explosion', 'Hits', 'A punchy comic explosion: crack, low boom and a rumble with a little debris. A sign blowing apart.'),
 }
 
 def main():
-    cat = json.loads((here / 'catalog.json').read_text()); items = cat['items']
+    cat = json.loads((here / 'catalog.json').read_text(encoding='utf-8')); items = cat['items']
     for name, x in build().items():
         x = x - x.mean(); x = fade(np.asarray(x, np.float64)); x = x / np.abs(x).max() * 10 ** (-3 / 20)
         with wave.open(str(here / f'{name}.wav'), 'wb') as w:
