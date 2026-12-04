@@ -33,6 +33,8 @@
     "watch": "node pipeline/watch.mjs",
     "patch": "node pipeline/patch.mjs",
     "undo": "node pipeline/undo.mjs",
-    "radar": "node pipeline/radar.mjs"
+    "radar": "node pipeline/radar.mjs",
+    "dossier": "node pipeline/dossier.mjs",
+    "script-check": "node pipeline/script-check.mjs"
   }
 }

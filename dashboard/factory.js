@@ -67,7 +67,7 @@ function render() {
 async function load() {
   data = await call('/api/factory/radar'); render();
   const {projects} = await call('/api/factory/projects');
-  $('projects').innerHTML = projects.length ? projects.map(p => `<p><b>${esc(p.slug)}</b> · ${esc(p.title)} · stato <span class="fx-tag">${esc(p.state)}</span> · aggiornato ${esc(p.updated_at.slice(0, 16).replace('T', ' '))}</p>`).join('') : '<p class="fx-sub">Nessun progetto ancora.</p>';
+  $('projects').innerHTML = projects.length ? projects.map(p => `<p><b>${esc(p.slug)}</b> · ${esc(p.title)} · stato <span class="fx-tag">${esc(p.state)}</span> · aggiornato ${esc(p.updated_at.slice(0, 16).replace('T', ' '))} · <a href="/dashboard/dossier.html?project=${encodeURIComponent(p.slug)}" style="color:var(--accent)">Research Dossier</a></p>`).join('') : '<p class="fx-sub">Nessun progetto ancora.</p>';
 }
 
 $('filters').addEventListener('click', e => { const f = e.target.dataset.filter; if (f) { filter = f; render(); } });
