@@ -7,7 +7,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import * as store from './store.mjs';
 import {scoreCandidate, medianPoints} from './score.mjs';
-import {parseUrl, manual, fromApifyTikTok, fromVidiq} from './sources.mjs';
+import {parseUrl, manual, fromApifyTikTok, fromVidiq, youtubeOembed} from './sources.mjs';
 import {seconds} from './youtube.mjs';
 import {createProject, transition, readProject} from '../factory-states.js';
 
@@ -104,6 +104,25 @@ try {
     t('difficoltà non cambia il punteggio', after.total === before.total && after.coverage === before.coverage);
     t('difficoltà azzerabile', store.edit(tmp, c.id, {difficulty: ''}, 'antonio').difficulty.text === null);
     t('qualitativo resta qualitativo (non misurato)', scoreCandidate(store.edit(tmp, c.id, {qualitative: {tutorial: {score: 70, reason: 'prova di giudizio'}}}, 'agente')).criteria.find(k => k.key === 'tutorial').kind === 'qualitativo'); }
+  // revisione: dati sporchi non devono produrre NaN né punti inventati
+  { const c = manual('https://www.youtube.com/watch?v=revisione01');
+    c.published_at = 'ieri';
+    const cr = scoreCandidate(c).criteria.find(k => k.key === 'crescita');
+    t('data non valida: crescita null, non NaN', cr.value === null && /non valida/.test(cr.reason));
+    c.published_at = null; c.metrics.views = store.metric(1000, 'misurato', 'prova'); c.metrics.comments = store.metric(-5, 'misurato', 'prova');
+    t('commenti negativi ignorati', scoreCandidate(c).criteria.find(k => k.key === 'interesse').value === null);
+    t('totale mai NaN', !Number.isNaN(scoreCandidate(c).total)); }
+  t('dominio simile a YouTube non è YouTube', parseUrl('https://evilyoutube.com/watch?v=abcdefghijk').platform === 'web');
+  t('sottodominio YouTube riconosciuto', parseUrl('https://music.youtube.com/watch?v=abcdefghijk').platform === 'youtube');
+  { const budget = await import('./budget.mjs');
+    t('crediti vidIQ non validi rifiutati', throws(() => budget.logVidiq(tmp, NaN, 'outliers')) && throws(() => budget.logVidiq(tmp, -3, 'outliers')) && throws(() => budget.logVidiq(tmp, 5, '')));
+    t('stima Apify non valida rifiutata', throws(() => budget.logApify(tmp, {estimate_usd: NaN, approved_by: 'antonio'})));
+    t('budget intatto dopo i rifiuti', budget.status(tmp).vidiq.used === 0 && budget.status(tmp).apify.used_usd === 0); }
+  { const fake = async () => ({ok: true, json: async () => ({title: 'Titolo di prova', author_name: 'Canale', author_url: 'https://www.youtube.com/@canale'})});
+    const o = await youtubeOembed('https://www.youtube.com/watch?v=abcdefghijk', fake);
+    t('oEmbed: titolo e canale, nessun numero', o.title === 'Titolo di prova' && o.author === 'Canale' && !('views' in o));
+    t('oEmbed che non risponde: null, nessun errore', await youtubeOembed('x', async () => { throw Error('offline'); }) === null);
+    t('oEmbed: link del canale non YouTube scartato', (await youtubeOembed('x', async () => ({ok: true, json: async () => ({title: 'a', author_url: 'javascript:alert(1)'})}))).author_url === null); }
 } finally { rmSync(tmp, {recursive: true, force: true}); }
 
 function clampTest(x) { return Math.max(0, Math.min(100, Math.round(x))); }

@@ -57,6 +57,7 @@ function main(argv) {
   const [cmd, ...args] = argv;
   if (cmd === 'tempi') {
     const target = flag(args, 'target') ? Number(flag(args, 'target')) : null, project = flag(args, 'project');
+    if (target !== null && !(target > 0)) throw Error(`--target vuole i secondi, un numero maggiore di zero (non «${flag(args, 'target')}»)`);
     let a;
     if (project) {
       const p = projectBeats(project);

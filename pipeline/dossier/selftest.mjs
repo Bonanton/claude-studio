@@ -112,10 +112,15 @@ try {
   t('modifica in research_ready riapre la ricerca', readProject(tmp, 'prova').state === 'research_pending');
   model.updateClaim(tmp, 'prova', 'k5', {text: 'Testo corretto a mano'}, 'antonio');
   t('testo di un\'affermazione correggibile', Object.values(model.read(tmp, 'prova').dossier.sections).flatMap(s => s.claims).find(c => c.id === 'k5').text === 'Testo corretto a mano');
+  { const v = Object.values(model.read(tmp, 'prova').dossier.sections).flatMap(s => s.claims).find(c => c.status === 'verificato');
+    t('verificata senza fonti rifiutata', !!v && throws(() => model.updateClaim(tmp, 'prova', v.id, {sources: []}, 'agente'), /senza fonti/)); }
   t('testo vuoto rifiutato', throws(() => model.updateClaim(tmp, 'prova', 'k5', {text: ' '}, 'antonio')));
   ready('prova', 'agente', tmp); submit('prova', 'agente', tmp);
   t('submit: in attesa di G1', readProject(tmp, 'prova').state === 'awaiting_research_approval');
   t('in attesa di G1 il dossier è in sola lettura', throws(() => model.updateClaim(tmp, 'prova', 'k5', {status: 'da_verificare'}, 'agente'), /sola lettura/));
+  { const before = model.fingerprint(tmp, 'prova');
+    t('import a dossier bloccato: rifiutato senza scrivere le fonti', throws(() => model.importResearch(tmp, 'prova', {sources: [{url: 'https://nuova.example', type: 'indipendente', verified_at: today}]}), /sola lettura/)
+      && model.fingerprint(tmp, 'prova') === before); }
   t('l\'agente non può decidere G1', throws(() => decide('prova', 'approva', 'agente', '', tmp), /Antonio/));
   t('modifiche senza motivo rifiutate', throws(() => decide('prova', 'modifiche', 'antonio', '', tmp)));
   t('decisione inventata rifiutata', throws(() => decide('prova', 'pubblica', 'antonio', '', tmp)));
@@ -140,6 +145,9 @@ try {
   t('dossier.md: fonti con data, non verificate, data di aggiornamento', /## Fonti/.test(md) && md.includes(`verificata il ${today}`) && /## Informazioni non verificate/.test(md) && /Aggiornato il/.test(md));
   t('dossier.md: nessun HTML dal web', !render({...model.read(tmp, 'prova'), dossier: {...model.read(tmp, 'prova').dossier, tool: {name: '<script>x</script>'}}}).includes('<script>'));
 } finally { rmSync(tmp, {recursive: true, force: true}); }
+
+// gratis: parole intere
+t('«freelance» non è una promessa di gratuità', !FREE.test('Per freelance e agenzie') && FREE.test('Piano free') && !FREE.test('Costa 100 €') && FREE.test('Costa 0 €'));
 
 // controllo dei link: solo indirizzi pubblici, anche dietro un nome
 for (const ip of ['127.0.0.1', '10.1.2.3', '192.168.1.1', '172.20.0.1', '169.254.169.254', '100.64.0.1', '0.0.0.0', '::1', 'fd00::1', 'fe80::1', '::ffff:127.0.0.1', '::ffff:7f00:1'])

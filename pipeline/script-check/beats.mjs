@@ -118,7 +118,7 @@ export function analyse(input, {target = null, voice = NORA, real = null} = {}) 
     total_words: rows.reduce((n, r) => n + r.words, 0), total_syllables: rows.reduce((n, r) => n + r.syllables, 0), beats: rows, notes};
 }
 
-const tc = s => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, '0')}`;
+const tc = s => { const d = Math.round(s * 10); return `${Math.floor(d / 600)}:${((d % 600) / 10).toFixed(1).padStart(4, '0')}`; };   // 59,96 s → 1:00.0, non 0:60.0
 
 export function render(a) {
   const head = `SCALETTA · ${a.total_words} parole · ${a.total_syllables} sillabe · ~${s1(a.total_seconds)} s (${a.voice})` +

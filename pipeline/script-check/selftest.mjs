@@ -1,5 +1,5 @@
 // node pipeline/script-check/selftest.mjs — controlli del copione (tempi e pulizia), senza rete.
-import {analyse, duration, syllables, concrete, tokens, splitBeats, NORA} from './beats.mjs';
+import {analyse, duration, syllables, concrete, tokens, splitBeats, render, NORA} from './beats.mjs';
 import {clean} from './clean.mjs';
 import {scan} from './lessico.mjs';
 import {scoreHook, rankHooks} from './ganci.mjs';
@@ -54,6 +54,9 @@ t('frasi fatte: «Non è solo X, è Y»', f.strutture.some(s => s.id === 'non-so
 t('confini con lettere accentate', scan('più incredibile').voci.length === 1 && scan('incredibilità').voci.length === 0);
 t('niente falsi allarmi su un copione pulito', scan('Smetti di incollare le chiavi API nella chat. Costa 18 € al mese.').punti === 0);
 t('tris di aggettivi sì, elenco di nomi no', scan('rivoluzionario, potentissimo e innovativo').strutture.length === 1 && scan('copione, struttura e sottotitoli').strutture.length === 0);
+t('tutorial normale non segnalato', scan('Ho copiato, incollato e salvato. Ora ti faccio vedere come si fa.').strutture.length === 0);
+t('timecode senza 0:60', render({voice: 'x', total_words: 1, total_syllables: 1, total_seconds: 60, real_seconds: null, target: null,
+  beats: [{start: 59.96, dur: 1, real: null, label: '', text: 'x', flags: []}], notes: []}).includes('1:00.0'));
 t('link ignorati', scan('https://sito.it/incredibile').punti === 0);
 t('maiuscole: la parola chiave sola va bene', !scan('Commenta GUIDA').strutture.length && scan('NON PERDERE TEMPO').strutture.length === 1);
 t('muro di hashtag da 6', scan('#a1 #b2 #c3 #d4 #e5').strutture.length === 0 && scan('#a1 #b2 #c3 #d4 #e5 #f6').strutture.length === 1);

@@ -146,6 +146,7 @@ function cleanClaim(c, sourceIds, by, at, id) {
  * `ref` lets claims point at sources added in the same file. Existing sources with the same URL are reused.
  */
 export function importResearch(root, slug, data, by = 'agente') {
+  unlock(root, slug, by);   // refuse before writing anything: sources.json must not change while the dossier is locked
   const {dossier, sources} = read(root, slug), at = now();
   if (data.tool) {
     if (data.tool.name !== undefined) dossier.tool.name = text(data.tool.name, 120) || null;
@@ -194,6 +195,8 @@ export function updateClaim(root, slug, id, patch, by = 'antonio') {
   if (patch.sources !== undefined) {
     const ids = new Set(sources.map(s => s.id)), list = [...new Set((Array.isArray(patch.sources) ? patch.sources : []).map(String))];
     for (const s of list) if (!ids.has(s)) throw Error(`Fonte inesistente: ${s}`);
+    if (!list.length && claim.status === 'verificato' && (patch.status ?? 'verificato') === 'verificato')
+      throw Error("Un'affermazione verificata non può restare senza fonti: cambia anche lo stato");
     claim.sources = list;
   }
   if (patch.status !== undefined) {

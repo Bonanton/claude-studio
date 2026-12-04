@@ -21,7 +21,7 @@ import {resolve, dirname} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import * as store from './radar/store.mjs';
 import {scoreCandidate, CRITERIA} from './radar/score.mjs';
-import {manual, fromApifyTikTok, fromVidiq, parseUrl} from './radar/sources.mjs';
+import {manual, fromApifyTikTok, fromVidiq, parseUrl, youtubeOembed} from './radar/sources.mjs';
 import * as youtube from './radar/youtube.mjs';
 import * as budget from './radar/budget.mjs';
 import {createProject, transition, SLUG} from './factory-states.js';
@@ -33,8 +33,17 @@ export function rescore(id) {
   return ids.map(i => store.saveScore(root, i, scoreCandidate(store.get(root, i))));
 }
 
-export function addUrl(url, opts = {}) {
-  const c = store.upsert(root, manual(url, opts));
+export async function addUrl(url, opts = {}, {fetcher = fetch} = {}) {
+  const cand = manual(url, opts);
+  if (cand.platform === 'youtube') {
+    const o = await youtubeOembed(cand.url, fetcher);   // free, no key: title and channel name only, never numbers
+    if (o) {
+      cand.title ||= o.title ?? '';
+      cand.creator = {...cand.creator, name: o.author, url: o.author_url};
+      cand.sources.push({url: cand.url, label: 'Titolo e canale da YouTube oEmbed (fonte: YouTube; nessun numero)', via: 'youtube-oembed', collected_at: new Date().toISOString()});
+    }
+  }
+  const c = store.upsert(root, cand);
   return rescore(c.id)[0];
 }
 
@@ -107,7 +116,7 @@ async function main([cmd, ...args]) {
     return;
   }
   if (cmd === 'show') return show(store.get(root, args[0]));
-  if (cmd === 'add') { const c = addUrl(args[0], {title: flag(args, 'title') ?? '', notes: flag(args, 'notes') ?? ''}); return show(c); }
+  if (cmd === 'add') { const c = await addUrl(args[0], {title: flag(args, 'title') ?? '', notes: flag(args, 'notes') ?? ''}); return show(c); }
   if (cmd === 'import') return console.log(importRows(JSON.parse(readFileSync(args[0], 'utf8')), flag(args, 'from')));
   if (cmd === 'enrich') return console.log(await enrichYoutube());
   if (cmd === 'judge') { store.edit(root, args[0], {qualitative: {[args[1]]: {score: Number(args[2]), reason: args[3]}}}, flag(args, 'by') ?? 'agente'); return show(rescore(args[0])[0]); }

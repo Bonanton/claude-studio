@@ -71,8 +71,8 @@ async function load() {
 }
 
 $('filters').addEventListener('click', e => { const f = e.target.dataset.filter; if (f) { filter = f; render(); } });
-$('add').addEventListener('click', async () => { try { await call('/api/factory/radar', 'POST', {url: $('url').value}); $('url').value = ''; toast('Aggiunto: le metriche restano null finché una fonte non le legge.'); load(); } catch (e) { toast(e.message, true); } });
-$('rescore').addEventListener('click', async () => { await call('/api/factory/radar/score', 'POST', {}); toast('Punteggi ricalcolati'); load(); });
+$('add').addEventListener('click', async () => { try { await call('/api/factory/radar', 'POST', {url: $('url').value}); $('url').value = ''; toast('Aggiunto. I numeri (visualizzazioni, like, data) arrivano solo da una fonte: per YouTube serve la chiave YouTube Data API, per TikTok e Instagram vidIQ o Apify con il tuo ok.'); load(); } catch (e) { toast(e.message, true); } });
+$('rescore').addEventListener('click', async () => { try { await call('/api/factory/radar/score', 'POST', {}); toast("Punteggi ricalcolati. Cambiano solo se ci sono dati nuovi (o col passare dei giorni, per l'attualità): il ricalcolo non va a leggere niente online."); load(); } catch (e) { toast(e.message, true); } });
 $('list').addEventListener('click', async e => {
   const btn = e.target.closest('button[data-act]'); if (!btn) return;
   const card = btn.closest('.fx-card'), id = card.dataset.id, act = btn.dataset.act;
@@ -87,7 +87,7 @@ $('list').addEventListener('click', async e => {
     if (act === 'select') {
       const slug = prompt('Nome breve del progetto (minuscole e trattini, es. "notebooklm-pdf"):'); if (!slug) return;
       if (!confirm(`Selezioni questo candidato per la produzione?\nNasce il progetto "${slug}" in stato "in attesa di ricerca".`)) return;
-      await call(`/api/factory/radar/${id}/select`, 'POST', {slug, by: 'antonio'});
+      await call(`/api/factory/radar/${id}/select`, 'POST', {slug});
     }
     toast('Fatto'); load();
   } catch (err) { toast(err.message, true); }

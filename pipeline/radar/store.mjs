@@ -115,6 +115,7 @@ export function edit(root, id, patch, by = 'antonio') {
 
 export function saveScore(root, id, score) {
   const data = readAll(root), c = data.candidates.find(x => x.id === id);
+  if (!c) throw Error(`Nessun candidato ${id}`);
   c.score = score; writeAll(root, data); return c;
 }
 

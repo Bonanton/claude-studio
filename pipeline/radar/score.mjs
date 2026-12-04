@@ -42,7 +42,9 @@ function crescita(c, now) {
   const q = c.qualitative.crescita_override;
   if (q?.score != null) return {value: q.score, kind: 'qualitativo', reason: `Valutazione: ${q.reason}`};
   if (!c.published_at) return {value: null, kind: null, reason: 'Manca la data di pubblicazione.'};
-  const days = Math.max(0, (now - Date.parse(c.published_at)) / 864e5), views = v(c.metrics.views);
+  const published = Date.parse(c.published_at);
+  if (!Number.isFinite(published)) return {value: null, kind: null, reason: `Data di pubblicazione non valida: ${c.published_at}.`};
+  const days = Math.max(0, (now - published) / 864e5), views = v(c.metrics.views);
   const value = clamp(100 * Math.exp(-days / 30));
   const speed = views != null && days >= 1 ? ` Velocità: ${fmt(Math.round(views / days))} visualizzazioni al giorno.` : '';
   return {value, kind: 'misurato', reason: `Pubblicato ${Math.round(days)} giorni fa: 0 giorni = 100, 30 giorni ≈ 37, 90 giorni ≈ 5.${speed}`};
@@ -51,7 +53,8 @@ function crescita(c, now) {
 function interesse(c) {
   const comments = v(c.metrics.comments), views = v(c.metrics.views);
   const qs = c.questions.length ? ` Domande ricorrenti annotate: ${c.questions.length}.` : '';
-  if (comments == null || views == null || views === 0) return {value: null, kind: null, reason: `Mancano ${comments == null ? 'i commenti' : 'le visualizzazioni'}.${qs}`};
+  const okComments = typeof comments === 'number' && Number.isFinite(comments) && comments >= 0;
+  if (!okComments || !usable(views)) return {value: null, kind: null, reason: `Mancano ${!okComments ? 'i commenti' : 'le visualizzazioni'} (o non sono validi).${qs}`};
   const per1000 = comments / views * 1000;
   return {value: clamp(per1000 * 25), kind: 'stimato', reason: `${fmt(comments)} commenti su ${fmt(views)} visualizzazioni = ${fmt(per1000)} ogni 1.000 (4 o più = 100).${qs}`};
 }

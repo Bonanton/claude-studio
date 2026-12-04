@@ -17,7 +17,7 @@
 //   computer (curl, scripts, the agent) do not. Anything that can already run programs here can also edit the files
 //   directly, so this adds no new access; it is documented so nobody mistakes it for authentication.
 // Writes from this page are always signed "antonio" here, never taken from the request body.
-// - writes signed "antonio" (the G1 steps ready/submit/decide, dossier claim edits, Radar edits) must ALSO come from a
+// - writes signed "antonio" (the G1 steps ready/submit/decide, dossier claim edits, Radar edits and selection) must ALSO come from a
 //   dashboard page: a local Origin and the browser's Sec-Fetch-Site: same-origin are both required, so a script, curl or
 //   an agent calling the API by mistake gets 403 instead of deciding in Antonio's name. A local program could still fake
 //   those headers (it could also edit the files), so this is a guard against accidents, not authentication.
@@ -57,7 +57,7 @@ export function factoryApi(req, res, path, {sendJson, body, foreign}) {
       return sendJson(res, 200, {candidates, budget: budgetStatus(root), criteria: CRITERIA});
     }
     if (path === '/api/factory/radar' && req.method === 'POST')
-      return body(req, res, 4000, ({url, title = '', notes = ''}) => sendJson(res, 201, addUrl(url, {title, notes})));
+      return body(req, res, 4000, async ({url, title = '', notes = ''}) => sendJson(res, 201, await addUrl(url, {title, notes})));
     if (path === '/api/factory/radar/score' && req.method === 'POST') { rescore(); return sendJson(res, 200, {ok: true}); }
     if (path === '/api/factory/projects' && req.method === 'GET') return sendJson(res, 200, {projects: projects()});
     const dos = /^\/api\/factory\/projects\/([a-z0-9][a-z0-9-]{1,60})\/(dossier|dossier\/claims\/(k\d{1,4})|research\/(ready|submit|decide))$/.exec(path);
@@ -78,8 +78,10 @@ export function factoryApi(req, res, path, {sendJson, body, foreign}) {
       if (asAntonio()) return;
       return body(req, res, 20000, patch => { store.edit(root, one[1], patch, 'antonio'); sendJson(res, 200, rescore(one[1])[0]); });
     }
-    if (one && one[2] && req.method === 'POST')
-      return body(req, res, 2000, ({slug, by}) => { try { sendJson(res, 201, select(one[1], slug, by)); } catch (e) { fail(409, e); } });
+    if (one && one[2] && req.method === 'POST') {
+      if (asAntonio()) return;   // choosing a topic for production is Antonio's call, signed here, never taken from the body
+      return body(req, res, 2000, ({slug}) => { try { sendJson(res, 201, select(one[1], slug, 'antonio')); } catch (e) { fail(409, e); } });
+    }
     return sendJson(res, 404, {error: 'Not found'});
   } catch (e) { return fail(400, e); }
 }

@@ -34,6 +34,8 @@ export function status(root) {
 
 /** Log vidIQ credits spent (after the call, from the tool's stated cost). Refuses if the month would go over. */
 export function logVidiq(root, credits, tool, note = '') {
+  if (!Number.isFinite(credits) || credits <= 0) throw Error(`Crediti vidIQ non validi: ${credits} (serve un numero maggiore di zero)`);
+  if (!tool) throw Error('Serve il nome dello strumento vidIQ usato');
   const s = status(root);
   if (credits > s.vidiq.left) throw Error(`Budget vidIQ del mese superato: restano ${s.vidiq.left} crediti, servono ${credits}`);
   const d = read(root); d.months[month()].vidiq.push({at: new Date().toISOString(), credits, tool, note}); write(root, d);
@@ -64,6 +66,8 @@ export function planTikTok(root, {profiles = [], hashtags = [], searchQueries = 
 /** Record an approved Apify run (estimate before, actual after if known). */
 export function logApify(root, {estimate_usd, actual_usd = null, run_id = null, approved_by}) {
   if (!approved_by) throw Error('Serve chi ha autorizzato la spesa');
+  if (!Number.isFinite(estimate_usd) || estimate_usd < 0) throw Error(`Stima Apify non valida: ${estimate_usd}`);
+  if (actual_usd != null && (!Number.isFinite(actual_usd) || actual_usd < 0)) throw Error(`Costo Apify non valido: ${actual_usd}`);
   const s = status(root);
   if (estimate_usd > s.apify.left_usd) throw Error(`Budget Apify del mese superato: restano ${s.apify.left_usd} $`);
   const d = read(root); d.months[month()].apify.push({at: new Date().toISOString(), estimate_usd, actual_usd, run_id, approved_by}); write(root, d);

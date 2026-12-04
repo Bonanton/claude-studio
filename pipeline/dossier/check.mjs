@@ -5,7 +5,8 @@ import {SECTIONS, OFFICIAL} from './model.mjs';
 
 export const STALE_DAYS = 30;
 // "gratis", "gratuito/a/i/e", "free", "gratuitamente", "senza costi", "zero euro": a promise of free that must be proven.
-export const FREE = /\b(grat(is|uit[oaie]|uitamente)|free|senza\s+cost[oi]|zero\s+euro|0\s*€|€\s*0\b)/i;
+// Whole words only: «freelance» or «freedom» are not a promise of free.
+export const FREE = /\b(?:grat(?:is|uit[oaie]|uitamente)|free)\b|\bsenza\s+cost[oi]\b|\bzero\s+euro\b|(?<![\d.,])0\s*€|€\s*0(?![\d.,])/i;
 
 export function check({dossier, sources}, now = Date.now()) {
   const errors = [], warnings = [], byId = new Map(sources.map(s => [s.id, s]));

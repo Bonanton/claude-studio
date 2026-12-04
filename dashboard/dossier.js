@@ -41,7 +41,7 @@ function view(s) {
 
   const sections = s.sections.map(sec => {
     const x = s.dossier.sections[sec.key];
-    const claims = x.claims.map(k => `<div class="fx-claim" data-id="${esc(k.id)}"><div>${k.key ? '<b>' : ''}${esc(k.text)}${k.key ? '</b>' : ''}${NATURE[k.nature ?? 'fatto'] ?? ''}
+    const claims = x.claims.map(k => `<div class="fx-claim" data-id="${esc(k.id)}" data-status="${esc(k.status)}" data-note="${esc(k.note ?? '')}"><div>${k.key ? '<b>' : ''}${esc(k.text)}${k.key ? '</b>' : ''}${NATURE[k.nature ?? 'fatto'] ?? ''}
         <div class="fx-meta fx-src">${k.sources.map(id => { const src = s.sources.find(z => z.id === id); return `<a href="${href(src?.url)}" target="_blank" rel="noopener" title="${esc(src?.title ?? '')}">[${num.get(id) ?? '?'}]</a>`; }).join('')}
           ${esc(k.added_by)} · ${esc(k.added_at.slice(0, 10))}${k.checked_by ? ` · controllato da ${esc(k.checked_by)}` : ''}${k.note ? ` · <i>${esc(k.note)}</i>` : ''}</div></div>
       <div><span class="fx-st-${esc(k.status)}">● ${esc(LABEL[k.status] ?? k.status)}</span>${editable ? `
@@ -79,8 +79,13 @@ $('app').addEventListener('click', async e => {
   const btn = e.target.closest('button[data-act]'); if (!btn || btn.disabled) return;
   const act = btn.dataset.act;
   try {
-    if (act === 'claim') { const row = btn.closest('.fx-claim');
-      await call(`${api}/dossier/claims/${row.dataset.id}`, 'PATCH', {status: row.querySelector('select').value, note: row.querySelector('input').value}); toast('Salvato'); }
+    if (act === 'claim') { const row = btn.closest('.fx-claim'), patch = {};
+      // send only what changed: re-sending the same status would stamp the claim "controllato" without a real check
+      if (row.querySelector('select').value !== row.dataset.status) patch.status = row.querySelector('select').value;
+      if (row.querySelector('input').value !== row.dataset.note) patch.note = row.querySelector('input').value;
+      if (!Object.keys(patch).length) return toast('Niente da salvare');
+      await call(`${api}/dossier/claims/${row.dataset.id}`, 'PATCH', patch);
+      toast(document.querySelector('.fx-tag')?.textContent === 'research_ready' ? 'Salvato: il dossier torna in ricerca, va rifatto «Segna come pronto»' : 'Salvato'); }
     if (act === 'ready') { await call(`${api}/research/ready`, 'POST', {}); toast('Pronto: ora puoi inviarlo per l\'approvazione'); }
     if (act === 'submit') { await call(`${api}/research/submit`, 'POST', {}); toast('Inviato: in attesa della tua decisione G1'); }
     if (act === 'decide') {

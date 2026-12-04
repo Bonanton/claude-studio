@@ -8,22 +8,38 @@ export function parseUrl(raw) {
   let u;
   try { u = new URL(String(raw).trim()); } catch { throw Error(`Link non valido: ${raw}`); }
   if (!/^https?:$/.test(u.protocol)) throw Error('Solo link http(s)');
-  const host = u.hostname.replace(/^www\.|^m\./, '');
+  const host = u.hostname.replace(/^www\.|^m\./, '').toLowerCase();
+  const on = domain => host === domain || host.endsWith('.' + domain);   // «evilyoutube.com» is not YouTube
   if (host === 'youtu.be') return {platform: 'youtube', id: u.pathname.slice(1).split('/')[0], url: u.href};
-  if (host.endsWith('youtube.com')) {
+  if (on('youtube.com')) {
     const id = u.searchParams.get('v') || (u.pathname.match(/^\/(shorts|live|embed)\/([\w-]{6,})/) ?? [])[2];
     if (!id) throw Error('Link YouTube senza id del video');
     return {platform: 'youtube', id, url: `https://www.youtube.com/watch?v=${id}`};
   }
-  if (host.endsWith('tiktok.com')) {
+  if (on('tiktok.com')) {
     const m = u.pathname.match(/^\/@([\w.-]+)\/video\/(\d+)/);
     return {platform: 'tiktok', id: m?.[2] ?? null, handle: m?.[1] ?? null, url: m ? `https://www.tiktok.com/@${m[1]}/video/${m[2]}` : u.href};
   }
-  if (host.endsWith('instagram.com')) {
+  if (on('instagram.com')) {
     const m = u.pathname.match(/^\/(?:[\w.]+\/)?(reel|reels|p)\/([\w-]+)/);
     return {platform: 'instagram', id: m?.[2] ?? null, url: m ? `https://www.instagram.com/reel/${m[2]}/` : u.href};
   }
   return {platform: 'web', id: null, url: u.href};
+}
+
+/**
+ * Title and author of a YouTube video from YouTube's public oEmbed endpoint: free, no key, no quota. It gives NO numbers
+ * (views, likes, date): those need the YouTube Data API key. Returns null when it does not answer (private video, offline).
+ * Only ever called for a URL parseUrl recognised as YouTube, and only to youtube.com.
+ */
+export async function youtubeOembed(url, fetcher = fetch) {
+  try {
+    const r = await fetcher(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(url)}`, {signal: AbortSignal.timeout(5000), redirect: 'error'});
+    if (!r.ok) return null;
+    const j = await r.json();
+    return {title: String(j.title ?? '').slice(0, 200) || null, author: String(j.author_name ?? '').slice(0, 120) || null,
+      author_url: /^https:\/\/(www\.)?youtube\.com\//.test(j.author_url ?? '') ? j.author_url : null};
+  } catch { return null; }
 }
 
 /** A candidate from a link added by hand: the platform is known, the numbers are not (null until a source fills them). */
