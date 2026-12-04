@@ -17,6 +17,10 @@
 //   computer (curl, scripts, the agent) do not. Anything that can already run programs here can also edit the files
 //   directly, so this adds no new access; it is documented so nobody mistakes it for authentication.
 // Writes from this page are always signed "antonio" here, never taken from the request body.
+// - writes signed "antonio" (the G1 steps ready/submit/decide, dossier claim edits, Radar edits) must ALSO come from a
+//   dashboard page: a local Origin and the browser's Sec-Fetch-Site: same-origin are both required, so a script, curl or
+//   an agent calling the API by mistake gets 403 instead of deciding in Antonio's name. A local program could still fake
+//   those headers (it could also edit the files), so this is a guard against accidents, not authentication.
 // No paid source is called from here: vidIQ and Apify run through the agent's connectors, with an estimate and the
 // user's ok. Responses never contain keys (YOUTUBE_API_KEY is read only in pipeline/radar/youtube.mjs).
 import {existsSync, readdirSync, readFileSync} from 'node:fs';
@@ -38,9 +42,14 @@ function projects() {
   }).sort((a, b) => b.updated_at.localeCompare(a.updated_at));
 }
 
+const LOCAL_ORIGIN = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
+/** True only for a request made by a dashboard page in the browser (see the security notes above). */
+export const fromPage = req => LOCAL_ORIGIN.test(req.headers.origin ?? '') && req.headers['sec-fetch-site'] === 'same-origin';
+
 export function factoryApi(req, res, path, {sendJson, body, foreign}) {
   const write = req.method !== 'GET';
   if (write && foreign(req)) return sendJson(res, 403, {error: 'Forbidden origin'});
+  const asAntonio = () => fromPage(req) ? false : (sendJson(res, 403, {error: 'Solo dalla pagina della dashboard: le decisioni e le modifiche firmate da Antonio non si fanno da script o agenti.'}), true);
   const fail = (code, e) => sendJson(res, code, {error: e.message ?? String(e)});
   try {
     if (path === '/api/factory/radar' && req.method === 'GET') {
@@ -55,6 +64,7 @@ export function factoryApi(req, res, path, {sendJson, body, foreign}) {
     if (dos) {
       const [, slug, , claim, action] = dos;
       if (dos[2] === 'dossier' && req.method === 'GET') { try { return sendJson(res, 200, dossierStatus(slug)); } catch (e) { return fail(404, e); } }
+      if ((claim && req.method === 'PATCH') || (action && req.method === 'POST')) { if (asAntonio()) return; }
       if (claim && req.method === 'PATCH')
         return body(req, res, 4000, ({status, note}) => { try { const c = updateClaim(root, slug, claim, {status, note}, 'antonio'); writeMd(slug); sendJson(res, 200, c); } catch (e) { fail(409, e); } });
       if (action && req.method === 'POST')
@@ -64,8 +74,10 @@ export function factoryApi(req, res, path, {sendJson, body, foreign}) {
       return sendJson(res, 404, {error: 'Not found'});
     }
     const one = /^\/api\/factory\/radar\/(c[0-9a-f]{10})(\/select)?$/.exec(path);
-    if (one && !one[2] && req.method === 'PATCH')
+    if (one && !one[2] && req.method === 'PATCH') {
+      if (asAntonio()) return;
       return body(req, res, 20000, patch => { store.edit(root, one[1], patch, 'antonio'); sendJson(res, 200, rescore(one[1])[0]); });
+    }
     if (one && one[2] && req.method === 'POST')
       return body(req, res, 2000, ({slug, by}) => { try { sendJson(res, 201, select(one[1], slug, by)); } catch (e) { fail(409, e); } });
     return sendJson(res, 404, {error: 'Not found'});

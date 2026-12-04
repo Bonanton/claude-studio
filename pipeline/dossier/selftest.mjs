@@ -10,6 +10,7 @@ import {render} from './render.mjs';
 import * as radar from '../radar/store.mjs';
 import {createProject, transition, readProject} from '../factory-states.js';
 import {ready, submit, decide, status} from '../dossier.mjs';
+import {privateIp, checkPublic} from './links.mjs';
 
 const tmp = mkdtempSync(join(tmpdir(), 'dossier-test-'));
 let ok = 0, bad = 0;
@@ -139,6 +140,31 @@ try {
   t('dossier.md: fonti con data, non verificate, data di aggiornamento', /## Fonti/.test(md) && md.includes(`verificata il ${today}`) && /## Informazioni non verificate/.test(md) && /Aggiornato il/.test(md));
   t('dossier.md: nessun HTML dal web', !render({...model.read(tmp, 'prova'), dossier: {...model.read(tmp, 'prova').dossier, tool: {name: '<script>x</script>'}}}).includes('<script>'));
 } finally { rmSync(tmp, {recursive: true, force: true}); }
+
+// controllo dei link: solo indirizzi pubblici, anche dietro un nome
+for (const ip of ['127.0.0.1', '10.1.2.3', '192.168.1.1', '172.20.0.1', '169.254.169.254', '100.64.0.1', '0.0.0.0', '::1', 'fd00::1', 'fe80::1', '::ffff:127.0.0.1', '::ffff:7f00:1'])
+  t(`indirizzo interno rifiutato: ${ip}`, privateIp(ip));
+t('indirizzi pubblici accettati', !privateIp('8.8.8.8') && !privateIp('2606:4700::1111'));
+const fakeDns = map => async h => (map[h] ?? []).map(address => ({address}));
+const refused = async (url, map = {}) => { try { await checkPublic(url, fakeDns(map)); return false; } catch { return true; } };
+t('nome che punta al computer rifiutato', await refused('https://trappola.example/x', {'trappola.example': ['127.0.0.1']}));
+t('nome con un indirizzo pubblico e uno interno rifiutato', await refused('https://misto.example', {'misto.example': ['8.8.8.8', '10.0.0.1']}));
+t('localhost con il punto finale rifiutato', await refused('http://localhost./') && await refused('http://LOCALHOST.:4600/api'));
+t('nome pubblico accettato', !(await refused('https://eur-lex.europa.eu/x', {'eur-lex.europa.eu': ['147.67.0.1']})));
+t('protocollo non web rifiutato', await refused('file:///C:/x') && await refused('ftp://x.example', {'x.example': ['8.8.8.8']}));
+
+// dashboard: le scritture firmate «antonio» solo dalla pagina (progetto inesistente: niente viene scritto)
+const {factoryApi, fromPage} = await import('../../dashboard/factory-api.mjs');
+const callApi = (method, path, headers) => { let code = null;
+  factoryApi({method, headers}, {}, path, {sendJson: (_, c) => { code = c; return {}; }, body: (q, r, n, cb) => cb({decision: 'nessuna'}),
+    foreign: q => Boolean(q.headers.origin) && !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(q.headers.origin)});
+  return code; };
+const fake = '/api/factory/projects/zz-inesistente-prova';
+t('G1 da script rifiutata (403)', callApi('POST', `${fake}/research/decide`, {}) === 403 && callApi('POST', `${fake}/research/submit`, {}) === 403);
+t('modifica di un claim da script rifiutata (403)', callApi('PATCH', `${fake}/dossier/claims/k1`, {}) === 403);
+t('Origin locale senza Sec-Fetch-Site rifiutata', callApi('POST', `${fake}/research/decide`, {origin: 'http://localhost:4600'}) === 403);
+t('dalla pagina della dashboard passa la protezione', fromPage({headers: {origin: 'http://127.0.0.1:4600', 'sec-fetch-site': 'same-origin'}})
+  && callApi('POST', `${fake}/research/decide`, {origin: 'http://127.0.0.1:4600', 'sec-fetch-site': 'same-origin'}) === 409);
 
 console.log(`\n${ok}/${ok + bad} test superati`);
 process.exit(bad ? 1 : 0);
