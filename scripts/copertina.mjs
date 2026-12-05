@@ -51,11 +51,11 @@ canvas{position:absolute;inset:0}
 .title{position:absolute;left:40px;right:40px;top:1060px;display:flex;justify-content:center;align-items:stretch;gap:22px;white-space:nowrap}
 .chip{font-weight:900;line-height:1.1;background:var(--a);color:var(--n);padding:4px 26px 0;border-radius:10px;box-shadow:0 0 40px var(--a)}
 .name{font-weight:900;line-height:1.1;letter-spacing:-1px;color:#fff;padding-top:6px;text-shadow:0 0 34px color-mix(in srgb,var(--a) 85%,transparent),0 5px 0 rgba(0,0,0,.6)}
-.sub{position:absolute;left:60px;right:60px;top:1268px;text-align:center;font-weight:850;font-size:50px;letter-spacing:1px;text-transform:uppercase;line-height:1.15;text-shadow:0 3px 12px #000}
-.pill{position:absolute;left:50%;top:1395px;transform:translateX(-50%);white-space:nowrap;font-weight:750;font-size:44px;padding:16px 42px;border-radius:60px;
+.sub{position:absolute;left:40px;right:40px;top:1262px;text-align:center;text-wrap:balance;font-weight:850;font-size:54px;letter-spacing:0;text-transform:uppercase;line-height:1.15;text-shadow:0 3px 12px #000}
+.pill{position:absolute;left:50%;top:1405px;transform:translateX(-50%);white-space:nowrap;font-weight:750;font-size:44px;padding:16px 42px;border-radius:60px;
   background:rgba(255,255,255,.08);border:3px solid rgba(255,255,255,.85);backdrop-filter:blur(6px);box-shadow:0 0 30px rgba(255,255,255,.15)}
 .pill b{color:var(--a);font-weight:900}
-.handle{position:absolute;left:0;right:0;top:1495px;text-align:center;font-size:32px;font-weight:600;opacity:.65;letter-spacing:1px}
+.handle{position:absolute;left:0;right:0;top:1505px;text-align:center;font-size:32px;font-weight:600;opacity:.65;letter-spacing:1px}
 </style></head><body>
 <canvas id="c" width="1080" height="1920"></canvas>
 <div class="ring"></div><div class="icon">${icon}</div>
