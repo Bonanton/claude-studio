@@ -1,5 +1,6 @@
 // Research Dossier page: shows one project's research (/api/factory/projects/<slug>/dossier), lets Antonio check claims
 // while the research is open, and take the G1 decision. Everything from the web (titles, URLs, claims) is escaped.
+import {ask} from './fx-ask.js';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 const href = u => /^https?:\/\//i.test(String(u ?? '')) ? esc(u) : '#';
@@ -90,7 +91,7 @@ $('app').addEventListener('click', async e => {
     if (act === 'submit') { await call(`${api}/research/submit`, 'POST', {}); toast('Inviato: in attesa della tua decisione G1'); }
     if (act === 'decide') {
       const d = btn.dataset.d, note = $('note').value;
-      if (d === 'approva' && !confirm('Approvi argomento e dossier? Il progetto passa alla fase editoriale, ma nessun contenuto viene generato adesso.')) return;
+      if (d === 'approva' && !await ask('Approvi argomento e dossier? Il progetto passa alla fase editoriale, ma nessun contenuto viene generato adesso.', {ok: 'Approva'})) return;
       await call(`${api}/research/decide`, 'POST', {decision: d, note}); toast(d === 'approva' ? 'Approvato (G1). Nessun contenuto generato.' : 'Decisione registrata');
     }
     load();

@@ -1,4 +1,5 @@
 // Content Radar page: lists candidates from /api/factory/radar, edits them, selects one into the Factory.
+import {ask} from './fx-ask.js';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 const href = u => /^https?:\/\//i.test(String(u ?? '')) ? esc(u) : '#';
@@ -85,8 +86,8 @@ $('list').addEventListener('click', async e => {
     if (act === 'target') { const row = btn.closest('.fx-judge'), sel = row.querySelector('select').value, reason = row.querySelector('input').value;
       await call(`/api/factory/radar/${id}`, 'PATCH', {target: sel ? {fuori: sel === 'fuori', reason} : null}); }
     if (act === 'select') {
-      const slug = prompt('Nome breve del progetto (minuscole e trattini, es. "notebooklm-pdf"):'); if (!slug) return;
-      if (!confirm(`Selezioni questo candidato per la produzione?\nNasce il progetto "${slug}" in stato "in attesa di ricerca".`)) return;
+      const slug = await ask('Nome breve del progetto (minuscole e trattini):', {input: true, placeholder: 'notebooklm-pdf', ok: 'Avanti'}); if (!slug) return;
+      if (!await ask(`Selezioni questo candidato per la produzione?\nNasce il progetto "${slug}" in stato "in attesa di ricerca".`, {ok: 'Seleziona'})) return;
       await call(`/api/factory/radar/${id}/select`, 'POST', {slug});
     }
     toast('Fatto'); load();
