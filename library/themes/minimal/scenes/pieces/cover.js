@@ -24,6 +24,6 @@ export function mount(el, props = defaults) {
   if (p.keyword) h(root, 'a', {left: 80, top: chipTop, display: 'flex', alignItems: 'center', gap: 18, padding: '18px 30px', borderRadius: 22, background: 'rgba(255,255,255,.1)', border: `3px solid ${accent}`, color: ink, font: '800 46px/1 Archivo'},
     `${esc(p.keywordLabel)} <span style="background:${accent};color:#0c1440;padding:6px 16px;border-radius:12px">${esc(p.keyword)}</span>`);
   if (p.avatar) h(root, 'a', {[p.avatarSide === 'left' ? 'left' : 'right']: 20, top: 1680 - p.avatarHeight, height: p.avatarHeight},
-    `<img src="${url(p.avatar)}" style="display:block;height:100%;filter:drop-shadow(0 18px 30px rgba(0,0,0,.4))">`);
+    `<img src="${esc(url(p.avatar))}" style="display:block;height:100%;filter:drop-shadow(0 18px 30px rgba(0,0,0,.4))">`);
   return {seek() {}};
 }

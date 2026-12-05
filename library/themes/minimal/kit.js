@@ -126,7 +126,7 @@ export const popStyle = (P, base = '') => ({opacity: P.o, transform: `${base} tr
 export function fadeOut(t, at, d = .3) { if (at == null) return {o: 1, blur: 0}; const q = span(t, at, d); return {o: 1 - q, blur: q * 10}; }
 
 // ---------------------------------------------------------------- text
-export const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 export const comma = (n, decimals = 0) => Number(n).toLocaleString('en-US', {minimumFractionDigits: decimals, maximumFractionDigits: decimals});
 const ctx = document.createElement('canvas').getContext('2d');
 export function measure(str, size, {font = F.sans, weight = 600, track = 0} = {}) {
@@ -202,7 +202,7 @@ export function scene(el, {mode = 'dark', clear = false, width = W, height = H, 
   // above the graphics, breathing gently on the playhead (pure function of t through el.__ambient).
   if (avatar?.src) {
     const a = h(root, 'a', {left: avatar.x ?? 40, bottom: avatar.bottom ?? -10, height: avatar.height ?? 520, zIndex: 30, transformOrigin: '50% 100%', pointerEvents: 'none'},
-      `<img src="${url(avatar.src)}" style="display:block;height:100%;${avatar.flip ? 'transform:scaleX(-1);' : ''}filter:drop-shadow(0 18px 30px rgba(0,0,0,.35))">`);
+      `<img src="${esc(url(avatar.src))}" style="display:block;height:100%;${avatar.flip ? 'transform:scaleX(-1);' : ''}filter:drop-shadow(0 18px 30px rgba(0,0,0,.35))">`);
     const before = el.__ambient;
     el.__ambient = t => { before?.(t); const k = Math.min(1, t / .25); set(a, {opacity: k, transform: `translateY(${((1 - ease(k)) * 60 + Math.sin(t * 2.2) * 4).toFixed(1)}px) scale(${(1 + .008 * Math.sin(t * 2.2)).toFixed(4)})`}); };
   }
@@ -276,8 +276,16 @@ export function slamStyle(t, at, rotate = -11) {
 export const jolt = (t, at, amount = 12) => t < at + .14 ? 0 : amount * Math.exp(-(t - at - .14) * 14) * Math.sin((t - at - .14) * 60);
 
 /** Images, decoded before the first seek so drawing stays synchronous. */
-export const loadImage = src => new Promise(ok => { if (!src) return ok(null); const im = new Image(); im.onload = () => im.decode().then(() => ok(im), () => ok(im)); im.onerror = () => ok(null); im.src = src.startsWith('/') || /^(https?:|data:)/.test(src) ? src : '/' + src; });
-export const url = src => !src ? '' : src.startsWith('/') || /^(https?:|data:)/.test(src) ? src : '/' + src;
+export const loadImage = src => new Promise(ok => { if (!src) return ok(null); const im = new Image(); im.onload = () => im.decode().then(() => ok(im), () => ok(im)); im.onerror = () => ok(null); im.src = url(src); });
+/** An image address made safe to put in src="…" or CSS url("…"): only a server path, http(s) or a data:image. Anything
+ *  else (another scheme, a protocol-relative //host) becomes a path on this server; quotes, brackets and spaces are
+ *  percent-encoded so the value cannot leave its attribute. */
+export const url = src => {
+  if (!src) return '';
+  const s = String(src).trim();
+  const u = /^https?:\/\//i.test(s) || /^data:image\//i.test(s) ? s : '/' + s.replace(/^\/+/, '');
+  return u.replace(/["'<>\\\s]/g, c => '%' + c.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0'));
+};
 
 /** A GitHub-like octocat mark as inline SVG (simple, drawn from primitives; no logo file). */
 export const MARK_GITHUB = (size, color) => `<svg width="${size}" height="${size}" viewBox="0 0 16 16" fill="${color}"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>`;
