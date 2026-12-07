@@ -36,6 +36,7 @@
     "radar": "node pipeline/radar.mjs",
     "dossier": "node pipeline/dossier.mjs",
     "script-check": "node pipeline/script-check.mjs",
+    "guide": "node pipeline/guide.mjs",
     "copertina": "node scripts/copertina.mjs",
     "impila": "bash scripts/impila.sh"
   }
