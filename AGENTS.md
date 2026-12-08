@@ -15,7 +15,8 @@
 > - **Interfacce finte (`ui/claude`, `ui/instagram`, `ui/reel-kit`):** non usarle di default. Al posto loro: la demo vera
 >   nella metà superiore (registrazione schermo con `scripts/impila.sh`) o `screen-scroll` con screenshot reali.
 >   Eccezione utile: `comment-dm` per la CTA "commenta GUIDA", con testi in italiano e l'handle dell'utente.
-> - **Copertina al frame 0 in ogni reel**: `npm run copertina` (vedi `ITALIA.md`), stessa parola CTA dell'automazione Zernio.
+> - **Copertina al frame 0 in ogni reel**: `scripts/cover.mjs` (promessa gigante), oppure `npm run copertina` per un reel su un tool
+>   (vedi `ITALIA.md`). Niente "GRATIS" se non è davvero gratis, niente "Commenta PAROLA" in copertina se l'utente non lo chiede.
 >   I contenuti arrivano dalle ricerche dell'utente (Perplexity, Gemini, NotebookLM): usa solo fatti presenti lì.
 > - Budget 100 €/mese: non proporre kie.ai (`skills/generate`) né Blotato senza dire prima quanto costano.
 > - Tono: pratico, ironico, onesto. Niente "rivoluzionario", "incredibile".

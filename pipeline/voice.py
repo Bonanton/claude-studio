@@ -11,13 +11,13 @@ from kokoro_onnx import Kokoro
 from phonemizer import phonemize
 
 project, models = Path(sys.argv[1]), Path(sys.argv[2])
-storyboard = json.loads((project / 'storyboard.json').read_text())
+storyboard = json.loads((project / 'storyboard.json').read_text(encoding='utf-8'))
 settings = {'provider': 'kokoro', 'voice': 'af_maple', 'speed': 1.0, **storyboard.get('voice', {})}
 if settings['provider'] != 'kokoro':
     sys.exit(f"Only the local 'kokoro' voice is wired into the pipeline so far (storyboard asks for '{settings['provider']}').")
 out = project / 'voice'; out.mkdir(exist_ok=True)
 index_file = out / 'voice.json'
-previous = json.loads(index_file.read_text()) if index_file.exists() else {}
+previous = json.loads(index_file.read_text(encoding='utf-8')) if index_file.exists() else {}
 same_voice = all(previous.get(k) == settings[k] for k in ('provider', 'voice', 'speed'))
 
 options = ort.SessionOptions(); options.intra_op_num_threads = 4

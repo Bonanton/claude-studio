@@ -220,6 +220,15 @@
       "description": "Nine tiny high pings scattered over half a second: a shine on a reveal."
     },
     {
+      "id": "blop",
+      "name": "Blop",
+      "group": "Moves",
+      "file": "blop.wav",
+      "seconds": 0.16,
+      "description": "A soft round bubble blop with no breathy noise: a light scene change for voices where a whoosh sounds like a sigh.",
+      "source": "synth"
+    },
+    {
       "id": "water_shot",
       "name": "Water pistol shot",
       "group": "Hits",
