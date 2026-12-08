@@ -18,6 +18,8 @@
 > - **Copertina al frame 0 in ogni reel**: `scripts/cover.mjs` (promessa gigante), oppure `npm run copertina` per un reel su un tool
 >   (vedi `ITALIA.md`). Niente "GRATIS" se non è davvero gratis, niente "Commenta PAROLA" in copertina se l'utente non lo chiede.
 >   I contenuti arrivano dalle ricerche dell'utente (Perplexity, Gemini, NotebookLM): usa solo fatti presenti lì.
+> - **Pubblicare e misurare:** `npm run pubblica` (Instagram via Zernio, YouTube via Buffer, gratis) e `npm run statistiche`
+>   (vedi `ITALIA.md`), non Blotato. Prima di `--conferma` mostra ad Antonio account, testo e orario e aspetta il suo ok.
 > - Budget 100 €/mese: non proporre kie.ai (`skills/generate`) né Blotato senza dire prima quanto costano.
 > - Tono: pratico, ironico, onesto. Niente "rivoluzionario", "incredibile".
 
