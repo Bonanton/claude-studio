@@ -14,6 +14,7 @@ Fork locale di [blotato/contentskills](https://github.com/blotato/contentskills)
 | `pipeline/voice_gemini.py` + `voice.mjs` | **Nuovo.** Voce Gemini TTS (`"provider": "gemini"`), con timing delle parole ricavato da Whisper in locale. |
 | `media-manifest.json` + `pipeline/setup.mjs` | **Nuovo.** Video, suoni e immagini dei temi (circa 500 MB) non stanno nel repo: `npm run setup` li scarica dall'originale Blotato e li verifica con SHA-256. |
 | `scripts/copertina.mjs` | **Nuovo.** Copertina al frame 0 nello stile del canale (navy, giallo, Archivo): icona e nome del tool, sottotitolo, handle. "GRATIS" e "Commenta PAROLA →" solo se li chiedi. PNG da caricare come copertina, e/o incollata sui primi 0,4 s del video. |
+| `pipeline/carosello.mjs` + `skills/carosello/` | **Nuovo.** Carosello Instagram 4:5 (6-8 slide) nello stile degli short: `npm run carosello -- <slug>`. |
 | `AGENTS.md` | In testa: regole per lavorare in italiano, formato del canale, voci, niente UI finte di default. |
 
 ## Flusso di lavoro (costo: 0 € oltre a quello che già paghi)
