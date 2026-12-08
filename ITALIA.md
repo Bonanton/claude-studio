@@ -47,7 +47,7 @@ Il programma paga solo le frasi nuove o modificate.
 - **Serve un computer** con Node 22+, FFmpeg e `uv`, e ~2 GB liberi. Il rendering avviene in locale: su un portatile
   normale qualche minuto per uno Short. Non serve una GPU.
 - **Gli strumenti "paid" sono opzionali**: `skills/generate` (kie.ai, clip AI a pagamento) e la pubblicazione via
-  Blotato (abbonamento). Per il budget da 100 €/mese **non servono**: si pubblica a mano o con Buffer/Meta Business Suite gratis.
+  Blotato (abbonamento). Per il budget da 100 €/mese **non servono**: si pubblica con `npm run pubblica` (Zernio + Buffer, piani gratis).
 - **Le UI "finte"** (Claude, Instagram) sono pensate per i contenuti di Blotato: usale con parsimonia, il pubblico
   italiano preferisce vedere lo schermo vero.
 - **Licenza AGPL**: i video che produci sono tuoi. Se pubblichi il codice modificato o lo offri come servizio online,
@@ -70,3 +70,26 @@ npm run copertina -- --tool "NotebookLM" --sottotitolo "Riassume 50 PDF in un mi
   la stessa parola dell'automazione Zernio.
 - Per le copertine con la promessa gigante e l'avatar usa `scripts/cover.mjs` (`projects/<p>/cover.json`).
 - `--secondi 0.4` copre solo i primi 0,4 s del video (l'audio resta): è il frame che YouTube/Instagram mostrano.
+
+## Pubblicazione e statistiche (gratis)
+Instagram passa da **Zernio** (Reel), YouTube da **Buffer** (Short): entrambi sui piani gratuiti, nessun costo in più.
+In `.env.local` servono `ZERNIO_API_KEY` e `BUFFER_API_KEY` (Buffer: publish.buffer.com/settings/api, "Personal Access", durata 1 anno).
+
+1. Il progetto della Content Factory deve essere in `ready_to_publish` (dopo G4).
+2. Scrivi `projects/content-factory/<slug>/publish/publish.json`:
+   ```json
+   {"video": "projects/<video>/out/final.mp4", "when": "2026-12-12T18:30",
+    "instagram": {"caption": "…"},
+    "youtube": {"title": "… #Shorts", "description": "…", "category": "28"}}
+   ```
+   `when` è l'ora di Roma. Togli `instagram` o `youtube` per pubblicare su una sola piattaforma. `cover` (jpg/png) è facoltativo:
+   la copertina al frame 0 c'è già nel video.
+3. `npm run pubblica -- verifica`: controlla chiavi, account e campi di Buffer, senza inviare niente (da fare al primo uso).
+4. `npm run pubblica -- <slug>`: prova, dice cosa farebbe. `npm run pubblica -- <slug> --conferma` programma davvero (gate G5,
+   decisione di Antonio). Se si ferma a metà, rilancialo: salta quello che è già fatto.
+5. `npm run statistiche` una volta al giorno: segna i post usciti, salva visualizzazioni, like, commenti, condivisioni
+   (su Instagram anche salvataggi e reach) a 24 ore, 3 giorni e 7 giorni, poi chiude il progetto.
+   Riepilogo di tutti i video in `projects/content-factory/statistiche.csv` (si apre con Excel o Google Fogli).
+
+Limiti: Buffer gratis tiene al massimo 10 post programmati; i numeri si aggiornano circa una volta al giorno.
+L'API v1 di Zernio funziona fino al 7 marzo 2027: prima di allora va spostata alla v2 (`pipeline/publish/clients.mjs`).
