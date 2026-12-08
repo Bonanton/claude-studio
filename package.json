@@ -37,6 +37,7 @@
     "dossier": "node pipeline/dossier.mjs",
     "script-check": "node pipeline/script-check.mjs",
     "guide": "node pipeline/guide.mjs",
+    "carosello": "node pipeline/carosello.mjs",
     "pubblica": "node pipeline/publish.mjs",
     "statistiche": "node pipeline/stats.mjs",
     "copertina": "node scripts/copertina.mjs",
