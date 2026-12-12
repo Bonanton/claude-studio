@@ -1,4 +1,4 @@
-// The two services, nothing else: Zernio (Instagram) and Buffer (YouTube). Keys come from .env.local and are never
+// The two services, nothing else: Zernio (Instagram, Facebook, TikTok, comment automations) and Buffer (YouTube, TikTok).
 // printed. `fetch` is injectable so the self-test runs offline with fake answers.
 //   ZERNIO_API_KEY   Zernio API v1 (supported until 7 March 2027; move this file to v2 before then)
 //   BUFFER_API_KEY   Buffer personal key (publish.buffer.com/settings/api), GraphQL on api.buffer.com
@@ -60,6 +60,20 @@ export function zernio(key, {fetch = globalThis.fetch, readFile = readFileSync} 
       const post = json.post ?? json, p = (post.platforms ?? [])[0] ?? {};
       return {status: p.status ?? post.status, url: p.platformPostUrl ?? null, publishedAt: p.publishedAt ?? post.publishedAt ?? null,
         error: p.errorMessage ?? null};
+    },
+    /** The profile the accounts belong to: the only one, or the default one. */
+    async profileId() {
+      const {json} = await call('GET', '/profiles');
+      const list = json.profiles ?? [];
+      const pick = list.length === 1 ? list[0] : list.find(p => p.isDefault);
+      if (!pick) throw Error(`Zernio ha ${list.length} profili e nessuno predefinito`);
+      return pick._id ?? pick.id;
+    },
+    /** Comment-to-DM (or public reply only) automation, bound to a Zernio post: it arms itself when the post goes out. */
+    async createAutomation(body) {
+      const {json} = await call('POST', '/comment-automations', body);
+      const a = json.automation ?? json;
+      return {id: a._id ?? a.id, active: a.isActive};
     },
     /** Metrics of one post (lifetime totals). null when Zernio has none yet. */
     async analytics(postId) {
