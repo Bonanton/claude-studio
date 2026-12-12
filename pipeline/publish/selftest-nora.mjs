@@ -189,5 +189,102 @@ await t('without a keyword no automation is made', async () => {
   assert.equal(r.complete, true); assert.equal(f.calls.filter(c => c[0] === 'automation').length, 0);
 });
 
+// Following: real response shapes (Zernio analytics and Buffer post, read on 12/12/2026), fake services.
+const ZERNIO_ANALYTICS = {impressions: 121, reach: 105, likes: 1, comments: 3, shares: 0, saves: 1, views: 121, igReelsAvgWatchTime: 6056,
+  lastUpdated: '2026-12-11T16:06:24Z', engagementRate: 4.13};
+const FRESH = {...ZERNIO_ANALYTICS, lastUpdated: '2027-01-01T00:00:00Z'};
+const BUFFER_POST = {status: 'sent', url: 'https://tiktok.com/@n/video/1', publishedAt: '2026-12-11T14:05:49.290Z', error: null,
+  metrics: [{type: 'reactions', value: 2}, {type: 'comments', value: 0}, {type: 'views', value: 225}, {type: 'shares', value: 0},
+    {type: 'reach', value: 0}, {type: 'averageTimeWatched', value: 2.89}], metricsUpdatedAt: '2026-12-12T12:21:00.743Z'};
+function followFakes(z = {}, b = {}, analytics = ZERNIO_ANALYTICS) {
+  return {zernio: {async getPost(id) { if (z[id] instanceof Error) throw z[id]; return z[id]; },
+    async analytics() { if (analytics instanceof Error) throw analytics; return analytics; }},
+    buffer: {async getPost(id) { return b[id]; }}};
+}
+function followDir(social) {
+  const d = mkdtempSync(join(dir, 'segui-'));
+  writeFileSync(join(d, 'pubblica.json'), '{}');
+  writeFileSync(join(d, 'esito.json'), JSON.stringify({confermato: {da: 'antonio', il: '2026-12-12T10:00:00Z'}, social}));
+  return join(d, 'pubblica.json');
+}
+const readEsito = f => JSON.parse(readFileSync(join(f, '..', 'esito.json'), 'utf8'));
+await t('metrics: Zernio and Buffer shapes map to the same fields', async () => {
+  assert.deepEqual(N.metrics('zernio', ZERNIO_ANALYTICS), {views: 121, likes: 1, comments: 3, shares: 0, saves: 1, reach: 105, durata_media: 6.1,
+    aggiornate: '2026-12-11T16:06:24Z'});
+  assert.deepEqual(N.metrics('buffer', BUFFER_POST), {views: 225, likes: 2, comments: 0, shares: 0, saves: null, reach: 0, durata_media: 2.89,
+    aggiornate: '2026-12-12T12:21:00.743Z'});
+});
+await t('follow: still scheduled, nothing out, no statistics', async () => {
+  const f = followDir({instagram: {via: 'zernio', id: 'i'}, tiktok: {via: 'buffer', id: 't'}});
+  const r = await N.follow({specFile: f, services: followFakes({i: {status: 'scheduled'}}, {t: {status: 'buffer'}}), now: NOW});
+  assert.equal(r.pubblicato, false); assert.equal(r.chiuso, false); assert.equal(r.prossima, null);
+  assert.equal(readEsito(f).social.instagram.stato, 'in attesa'); assert.deepEqual(readEsito(f).statistiche, []);
+});
+await t('follow: out on both, link saved, 24h read the next day, then 3g and 7g', async () => {
+  const f = followDir({instagram: {via: 'zernio', id: 'i'}, tiktok: {via: 'buffer', id: 't'}});
+  const sv = followFakes({i: {status: 'published', url: 'https://ig/r', publishedAt: '2026-12-11T14:00:00Z'}}, {t: BUFFER_POST}, FRESH);
+  let r = await N.follow({specFile: f, services: sv, now: new Date('2026-12-11T20:00:00Z')});
+  assert.equal(r.pubblicato, true); assert.equal(r.chiuso, true); assert.equal(r.statistiche.length, 0);
+  assert.equal(r.prossima, '2026-12-12T14:00:00.000Z'); assert.equal(readEsito(f).social.instagram.url, 'https://ig/r');
+  r = await N.follow({specFile: f, services: sv, now: new Date('2026-12-12T15:00:00Z')});
+  assert.equal(r.statistiche[0].label, '24h'); assert.equal(r.statistiche[0].ore, 25); assert.equal(r.statistiche[0].social.tiktok.views, 225);
+  r = await N.follow({specFile: f, services: sv, now: new Date('2026-12-12T16:00:00Z')});
+  assert.equal(r.statistiche.length, 1, 'no second reading of the same snapshot');
+  await N.follow({specFile: f, services: sv, now: new Date('2026-12-14T15:00:00Z')});
+  r = await N.follow({specFile: f, services: sv, now: new Date('2026-12-18T15:00:00Z')});
+  assert.deepEqual(r.statistiche.map(x => x.label), ['24h', '3g', '7g']); assert.equal(r.finito, true); assert.equal(r.prossima, null);
+});
+await t('follow: after days off, one reading under the latest label, the earlier ones marked skipped', async () => {
+  const f = followDir({instagram: {via: 'zernio', id: 'i'}});
+  const r = await N.follow({specFile: f, services: followFakes({i: {status: 'published', publishedAt: '2026-12-11T14:00:00Z'}}, {}, FRESH), now: new Date('2026-12-15T14:00:00Z')});
+  assert.deepEqual(r.statistiche.map(x => [x.label, Boolean(x.saltata)]), [['24h', true], ['3g', false]]);
+  assert.equal(r.statistiche[1].ore, 96); assert.equal(r.prossima, '2026-12-18T14:00:00.000Z');
+});
+await t('follow: a post the service failed is "fallito" with its reason, not a retry for publish', async () => {
+  const f = followDir({instagram: {via: 'zernio', id: 'i'}, tiktok: {via: 'buffer', id: 't'}});
+  const r = await N.follow({specFile: f, services: followFakes({i: {status: 'failed', error: 'video troppo lungo'}}, {t: BUFFER_POST}), now: NOW});
+  const e = readEsito(f).social.instagram;
+  assert.equal(e.stato, 'fallito'); assert.equal(e.motivo, 'video troppo lungo'); assert.equal(e.errore, undefined); assert.equal(e.id, 'i');
+  assert.equal(r.pubblicato, false); assert.equal(r.chiuso, true);
+});
+await t('follow: a service that does not answer is an error for that post only', async () => {
+  const f = followDir({instagram: {via: 'zernio', id: 'i'}, tiktok: {via: 'buffer', id: 't'}});
+  const r = await N.follow({specFile: f, services: followFakes({i: Error('rete')}, {t: BUFFER_POST}), now: NOW});
+  assert.equal(r.ok, false); assert.match(r.errori[0], /rete/); assert.equal(readEsito(f).social.tiktok.stato, 'uscito');
+});
+await t('follow: skipped while a publication holds the lock, nothing written', async () => {
+  const f = followDir({instagram: {via: 'zernio', id: 'i'}});
+  writeFileSync(join(f, '..', '.pubblica.lock'), '1');
+  const r = await N.follow({specFile: f, services: followFakes({i: {status: 'published'}}), now: new Date()});
+  assert.equal(r.occupato, true); assert.equal(readEsito(f).social.instagram.stato, undefined);
+});
+
+await t('follow: numbers not synced yet, the reading waits an hour', async () => {
+  const f = followDir({instagram: {via: 'zernio', id: 'i'}});
+  const sv = followFakes({i: {status: 'published', publishedAt: '2026-12-11T14:00:00Z'}}, {}, {...ZERNIO_ANALYTICS, lastUpdated: null});
+  const r = await N.follow({specFile: f, services: sv, now: new Date('2026-12-12T15:00:00Z')});
+  assert.deepEqual(r.statistiche, []); assert.equal(r.prossima, '2026-12-12T16:00:00.000Z');
+  assert.deepEqual(readEsito(f).statisticheRinviate.mancano, ['instagram']);
+});
+await t('follow: analytics call failing, no reading saved', async () => {
+  const f = followDir({instagram: {via: 'zernio', id: 'i'}});
+  const r = await N.follow({specFile: f, services: followFakes({i: {status: 'published', publishedAt: '2026-12-11T14:00:00Z'}}, {}, Error('500')),
+    now: new Date('2026-12-12T15:00:00Z')});
+  assert.deepEqual(r.statistiche, []); assert.equal(r.ok, false);
+});
+await t('follow: 12 hours past due, the reading is saved as incomplete', async () => {
+  const f = followDir({instagram: {via: 'zernio', id: 'i'}, tiktok: {via: 'buffer', id: 't'}});
+  const sv = followFakes({i: {status: 'published', publishedAt: '2026-12-11T14:00:00Z'}}, {t: {...BUFFER_POST, metricsUpdatedAt: '2026-12-12T20:00:00Z'}},
+    {...ZERNIO_ANALYTICS, lastUpdated: '2026-12-10T00:00:00Z'});
+  const r = await N.follow({specFile: f, services: sv, now: new Date('2026-12-13T03:00:00Z')});
+  const x = r.statistiche[0];
+  assert.equal(x.incompleta, true); assert.deepEqual(x.mancano, ['instagram']); assert.equal(x.social.tiktok.views, 225);
+});
+await t('follow: a post deleted on the service is "fallito", nothing left to wait for', async () => {
+  const f = followDir({instagram: {via: 'zernio', id: 'i'}});
+  const r = await N.follow({specFile: f, services: followFakes({i: Error('Zernio GET /posts/i: HTTP 404 Post not found')}), now: NOW});
+  assert.equal(readEsito(f).social.instagram.stato, 'fallito'); assert.match(readEsito(f).social.instagram.motivo, /cancellato/);
+  assert.equal(r.chiuso, true); assert.equal(r.ok, true);
+});
 rmSync(dir, {recursive: true, force: true});
 console.log(`\n${n} controlli superati, nessuna chiamata in rete.`);

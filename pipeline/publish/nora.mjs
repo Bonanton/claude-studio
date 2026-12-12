@@ -250,3 +250,107 @@ export async function publish({specFile, services, prefs = {}, confirm = false, 
   for (const p of plan) { p.fatto = Boolean(result.social[p.social]?.id); p.id = result.social[p.social]?.id ?? null; }
   return {ok: !errors.length, sent: true, complete, plan, errors, warnings, result};
 }
+
+// Following ------------------------------------------------------------------------------------------------------
+// After the confirmation the dashboard runs "--segui" now and then: it notes when each post went out (and its link),
+// notes a post the service failed to publish (stato "fallito": it is fixed on Zernio or Buffer, a re-run of publish does
+// not send it again), and reads the statistics 24 hours, 3 days and 7 days after the first post went out.
+export const SNAPSHOTS = [{label: '24h', hours: 24}, {label: '3g', hours: 72}, {label: '7g', hours: 168}];
+const WAIT_FOR_DATA = 12;     // hours a due reading waits for the services to sync before it is saved as incomplete
+const num = v => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
+
+/** Common metrics. Zernio gives Instagram/Facebook analytics, Buffer a list of {type, value}. Missing stays null. */
+export function metrics(via, raw) {
+  if (via === 'zernio') {
+    const a = raw ?? {};
+    return {views: num(a.views), likes: num(a.likes), comments: num(a.comments), shares: num(a.shares), saves: num(a.saves),
+      reach: num(a.reach), durata_media: a.igReelsAvgWatchTime ? Math.round(a.igReelsAvgWatchTime / 100) / 10 : null,
+      aggiornate: a.lastUpdated ?? null};
+  }
+  const by = Object.fromEntries((raw?.metrics ?? []).map(m => [m.type, m.value]));
+  return {views: num(by.views ?? by.impressions), likes: num(by.likes ?? by.reactions), comments: num(by.comments),
+    shares: num(by.shares ?? by.reposts), saves: num(by.saves), reach: num(by.reach), durata_media: num(by.averageTimeWatched),
+    aggiornate: raw?.metricsUpdatedAt ?? null};
+}
+
+/** The snapshot due now and the earlier ones it replaces (a late run reads once, under the latest label due). */
+export function dueSnapshot(sentAt, taken, now = new Date()) {
+  const hours = (now.getTime() - new Date(sentAt).getTime()) / 3600000;
+  const due = SNAPSHOTS.filter(s => hours >= s.hours && !taken.includes(s.label));
+  return due.length ? {...due.at(-1), skipped: due.slice(0, -1).map(s => s.label), elapsed: Math.round(hours)} : null;
+}
+
+/** One follow-up pass. Returns {ok, pubblicato, chiuso, finito, prossima, errori, social, statistiche}; writes esito.json. */
+export async function follow({specFile, services, now = new Date(), log = () => {}}) {
+  const resultFile = join(dirname(specFile), 'esito.json');
+  const lock = join(dirname(specFile), '.pubblica.lock');
+  if (existsSync(lock) && now.getTime() - statSync(lock).mtimeMs < LOCK_MAX_AGE) {
+    return {ok: true, occupato: true, errori: [], social: {}, statistiche: []};
+  }
+  writeFileSync(lock, String(process.pid));
+  try {
+    const result = readJson(resultFile, null);
+    const posts = Object.entries(result?.social ?? {}).filter(([, e]) => e.id);
+    if (!posts.length) return {ok: false, errori: ['Niente di programmato da seguire'], social: {}, statistiche: []};
+    const errori = [], letti = {};
+    for (const [s, e] of posts) {
+      try {
+        const st = e.via === 'zernio' ? await services.zernio.getPost(e.id) : await services.buffer.getPost(e.id);
+        const uscito = e.via === 'zernio' ? st.status === 'published' : st.status === 'sent';
+        const fallito = e.via === 'zernio' ? ['failed', 'partial', 'cancelled'].includes(st.status) : st.status === 'error';
+        e.stato = uscito ? 'uscito' : fallito ? 'fallito' : 'in attesa';
+        if (fallito) { e.motivo = st.error || 'pubblicazione non riuscita'; log(`✗ ${NAMES[s]}: ${e.motivo}`); } else delete e.motivo;
+        if (uscito && !e.uscitoIl) e.uscitoIl = st.publishedAt ?? now.toISOString();
+        if (uscito && st.url) e.url = st.url;
+        if (uscito) log(`✓ ${NAMES[s]} uscito${st.url ? ': ' + st.url : ''}`);
+        letti[s] = {st, uscito};
+      } catch (err) {
+        if (/not found|404/i.test(err.message)) {            // deleted on the service: nothing left to wait for
+          e.stato = 'fallito'; e.motivo = `non trovato su ${e.via === 'zernio' ? 'Zernio' : 'Buffer'} (cancellato?)`;
+          log(`✗ ${NAMES[s]}: ${e.motivo}`);
+        } else {
+          errori.push(`${NAMES[s]}: ${err.message}`);
+          log(`⚠ ${NAMES[s]}: ${err.message}`);
+        }
+      }
+    }
+    const pubblicato = posts.every(([, e]) => e.stato === 'uscito');
+    const chiuso = posts.every(([, e]) => e.stato === 'uscito' || e.stato === 'fallito');   // nothing left to wait for
+    if (posts.some(([, e]) => e.stato === 'uscito') && chiuso && !result.pubblicatoIl) result.pubblicatoIl = now.toISOString();
+    result.statistiche ??= [];
+    const primo = posts.map(([, e]) => e.uscitoIl).filter(Boolean).sort()[0];
+    const due = primo ? dueSnapshot(primo, result.statistiche.map(x => x.label), now) : null;
+    let rinvio = null;
+    if (due) {
+      // A post's numbers count only once the service has synced them after the post went out.
+      const snap = {label: due.label, il: now.toISOString(), ore: due.elapsed, social: {}}, mancano = [];
+      for (const [s, e] of posts) {
+        if (!letti[s]?.uscito) continue;
+        try {
+          const m = metrics(e.via, e.via === 'zernio' ? await services.zernio.analytics(e.id) : letti[s].st);
+          if (m.aggiornate && new Date(m.aggiornate) > new Date(e.uscitoIl)) snap.social[s] = m; else mancano.push(s);
+        } catch (err) { mancano.push(s); errori.push(`${NAMES[s]}: statistiche non lette (${err.message})`); }
+      }
+      if (mancano.length && due.elapsed - due.hours < WAIT_FOR_DATA) {
+        rinvio = new Date(now.getTime() + 3600000).toISOString();
+        result.statisticheRinviate = {label: due.label, mancano, il: now.toISOString()};
+        log(`… statistiche ${due.label}: ${mancano.map(x => NAMES[x]).join(', ')} non ancora aggiornate, riprovo tra un'ora`);
+      } else {
+        for (const label of due.skipped) result.statistiche.push({label, saltata: true});
+        if (mancano.length) Object.assign(snap, {incompleta: true, mancano});
+        result.statistiche.push(snap);
+        delete result.statisticheRinviate;
+        log(`✓ statistiche ${due.label} (lette a ${due.elapsed} ore)${mancano.length ? ', incomplete' : ''}`);
+      }
+    }
+    result.seguitoIl = now.toISOString();
+    writeJson(resultFile, result);
+    const finito = result.statistiche.some(x => x.label === SNAPSHOTS.at(-1).label);
+    const next = primo && !finito ? SNAPSHOTS.find(x => !result.statistiche.some(y => y.label === x.label)) : null;
+    return {ok: !errori.length, pubblicato, chiuso, finito,
+      prossima: rinvio ?? (next ? new Date(new Date(primo).getTime() + next.hours * 3600000).toISOString() : null),
+      errori, social: result.social, statistiche: result.statistiche};
+  } finally {
+    try { unlinkSync(lock); } catch {}
+  }
+}

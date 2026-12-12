@@ -2,13 +2,14 @@
 // Publication of a Nora Studio episode, launched by the dashboard's "Pubblica" panel (Nora Studio never sees the keys).
 //   node pipeline/nora-pubblica.mjs <episode>/pubblica/pubblica.json              checks and says what it would do; sends nothing
 //   node pipeline/nora-pubblica.mjs <spec> --conferma --by antonio                schedules posts and automations (gate G5)
+//   node pipeline/nora-pubblica.mjs <spec> --segui                                 post out? link, failures, statistics at 24h/3g/7g
 //   node pipeline/nora-pubblica.mjs canali                                        where each network would go; sends nothing
 // The last line is "@@ESITO <json>" for the dashboard. Format of the spec and rules: pipeline/publish/nora.mjs.
 import {resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {settings} from './settings.mjs';
 import {envKey, zernio, buffer} from './publish/clients.mjs';
-import {publish, routes, SOCIAL, NAMES} from './publish/nora.mjs';
+import {publish, follow, routes, SOCIAL, NAMES} from './publish/nora.mjs';
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const args = process.argv.slice(2);
@@ -28,6 +29,10 @@ try {
       console.log(`${NAMES[s]}: ${canali[s].via ? `${canali[s].account} via ${canali[s].via}` : canali[s].errore}`);
     }
     out({ok: true, canali});
+  } else if (args.includes('--segui')) {
+    const r = await follow({specFile: resolve(target), services, log: console.log});
+    for (const e of r.errori) console.log(`✗ ${e}`);
+    out(r);
   } else {
     const confirm = Boolean(flag('--conferma'));
     const by = confirm ? (typeof flag('--by') === 'string' ? flag('--by') : null) : null;
