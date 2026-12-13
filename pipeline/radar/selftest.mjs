@@ -2,7 +2,7 @@
 // Offline self-test of the Content Radar: runs in a temporary folder, no network, no real data touched.
 //   node pipeline/radar/selftest.mjs
 // The numbers below are synthetic test inputs (never written to the real archive).
-import {mkdtempSync, rmSync} from 'node:fs';
+import {mkdtempSync, rmSync, existsSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import * as store from './store.mjs';
@@ -123,6 +123,33 @@ try {
     t('oEmbed: titolo e canale, nessun numero', o.title === 'Titolo di prova' && o.author === 'Canale' && !('views' in o));
     t('oEmbed che non risponde: null, nessun errore', await youtubeOembed('x', async () => { throw Error('offline'); }) === null);
     t('oEmbed: link del canale non YouTube scartato', (await youtubeOembed('x', async () => ({ok: true, json: async () => ({title: 'a', author_url: 'javascript:alert(1)'})}))).author_url === null); }
+  // nora-radar.mjs (Nora Studio's dashboard, phase G4): same archive and scores, no Factory project on select
+  { const NR = await import('../nora-radar.mjs');
+    const rej = async p => { try { await p; return false; } catch { return true; } };
+    const fake = async () => ({ok: true, json: async () => ({title: 'Video di prova', author_name: 'Canale'})});
+    const a = (await NR.run(tmp, 'aggiungi', undefined, {url: 'https://youtu.be/noraradar01', notes: 'da Nora'}, {fetcher: fake})).candidate;
+    t('Nora: aggiungi un link (titolo da oEmbed, note, punteggio calcolato)', a.title === 'Video di prova' && a.editorial.notes === 'da Nora' && a.score !== null);
+    const l = await NR.run(tmp, 'lista');
+    t('Nora: lista con criteri e stati', l.candidates.some(c => c.id === a.id) && l.criteria.length === 6 && l.statuses.includes('scartato'));
+    const m = (await NR.run(tmp, 'modifica', a.id, {editorial: {problem: 'troppi file'}, qualitative: {italia: {score: 80, reason: 'nessuno ne parla in italiano'}}})).candidate;
+    t('Nora: modifica firmata antonio e ricalcola', m.editorial.problem === 'troppi file' && m.qualitative.italia.by === 'antonio'
+      && m.score.criteria.find(k => k.key === 'italia').value === 80);
+    t('Nora: «selezionato» non si mette con modifica', await rej(NR.run(tmp, 'modifica', a.id, {status: 'selezionato'})));
+    t('Nora: id non valido rifiutato', await rej(NR.run(tmp, 'modifica', '../x', {title: 'x'})));
+    t('Nora: seleziona senza chi decide rifiutato', await rej(NR.run(tmp, 'seleziona', a.id, {progetto: 'video-prova'})));
+    t('Nora: seleziona con progetto non valido rifiutato', await rej(NR.run(tmp, 'seleziona', a.id, {progetto: '../x', by: 'antonio'})));
+    await NR.run(tmp, 'modifica', a.id, {status: 'scartato'});
+    t('Nora: uno scartato non si seleziona', await rej(NR.run(tmp, 'seleziona', a.id, {progetto: 'video-prova', by: 'antonio'})));
+    await NR.run(tmp, 'modifica', a.id, {status: 'salvato'});
+    const s = (await NR.run(tmp, 'seleziona', a.id, {progetto: 'video-prova', by: 'antonio'})).candidate;
+    t('Nora: seleziona segna il progetto Nora', s.status === 'selezionato' && s.project === 'video-prova');
+    t('Nora: nessun progetto Factory creato', !existsSync(join(tmp, 'projects', 'content-factory', 'video-prova')));
+    t('Nora: non si seleziona due volte', await rej(NR.run(tmp, 'seleziona', a.id, {progetto: 'altro', by: 'antonio'})));
+    const y = store.upsert(tmp, store.blank('https://youtu.be/scadenza001', {platform: 'youtube'}));
+    const data = store.readAll(tmp); data.candidates.find(c => c.id === y.id).metrics.views = store.metric(500, 'misurato', 'YouTube Data API', '2026-01-01T00:00:00Z'); store.writeAll(tmp, data);
+    t('Nora: scadenza azzera le statistiche YouTube vecchie', (await NR.run(tmp, 'scadenza', undefined, {}, {now: Date.parse('2026-03-01')})).expired === 1
+      && store.get(tmp, y.id).metrics.views.value === null);
+    t('Nora: comando sconosciuto rifiutato', await rej(NR.run(tmp, 'cancella'))); }
 } finally { rmSync(tmp, {recursive: true, force: true}); }
 
 function clampTest(x) { return Math.max(0, Math.min(100, Math.round(x))); }
